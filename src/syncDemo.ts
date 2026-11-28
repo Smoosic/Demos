@@ -124,7 +124,7 @@ export class syncDemo {
         throw('ouch');
       }
       score.layoutManager.globalLayout.svgScale = 0.55;
-      Smo.SuiApplication.configure({
+      return await Smo.SuiApplication.configure({
         mode: 'library',
         initialScore: score,
         domContainer: 'outer-container'

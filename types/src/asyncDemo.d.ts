@@ -3,6 +3,6 @@
  * We programatically create selections and operate on those selections the way a user would
  */
 export declare class asyncDemo {
-    static run(): Promise<void>;
+    static run(): Promise<import("smoosic").SuiApplication>;
 }
 //# sourceMappingURL=asyncDemo.d.ts.map

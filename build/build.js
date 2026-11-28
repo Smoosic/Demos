@@ -1,4 +1,5 @@
 const path = require('path');
+const fs = require('fs');
 const CopyPlugin = require("copy-webpack-plugin");
 const BUILD_DIR = __dirname;
 const BASE_DIR = path.join(BUILD_DIR, '..');
@@ -53,15 +54,43 @@ if (command === 'types') {
     configFile: 'tsconfig-types.json'
   };
 }
+// 'local' builds against the Smoosic checkout next to this one (its build/smoosic.js and its
+// declarations) instead of the published package, so a change can be tried before it is released.
+const smoosicPath = command === 'local'
+  ? path.resolve(BASE_DIR, '..', 'Smoosic')
+  : path.resolve(BASE_DIR, 'node_modules', 'smoosic');
+if (command === 'local') {
+  console.log(`using local Smoosic at ${smoosicPath}`);
+  webpackConfig.resolve.alias = { smoosic: smoosicPath };
+  webpackConfig.module.rules[0].use[0].options = {
+    configFile: 'tsconfig-local.json'
+  };
+}
 const compiler = webpack(webpackConfig);
 compiler.run((err, stats) => {
   if (err) {
     console.warn(err);
+    process.exitCode = 1;
+    return;
   }
   console.log(stats.toString({
     colors: true
   }));
   console.log(new Date().toUTCString());
+  if (stats.hasErrors()) {
+    process.exitCode = 1;
+    return;
+  }
+  // Record which Smoosic this build used, so pages and check reports can say so.
+  const smoosicPackage = JSON.parse(fs.readFileSync(path.join(smoosicPath, 'package.json'), 'utf8'));
+  const sourceRecord = {
+    source: command === 'local' ? 'local' : 'published',
+    version: smoosicPackage.version,
+    path: smoosicPath,
+    builtAt: new Date().toISOString()
+  };
+  fs.writeFileSync(path.join(BUILD_DIR, 'smoosic-source.json'), JSON.stringify(sourceRecord, null, 2));
+  console.log(`Smoosic source: ${sourceRecord.source} ${sourceRecord.version} (${sourceRecord.path})`);
 });
 /* require('child_process').exec('node ./node_modules/webpack-cli/bin/cli.js', (error, stdout, stderr) => {
   console.log(`${stdout}`);

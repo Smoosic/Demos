@@ -1,0 +1,188 @@
+import { Smo } from '../../index';
+import { SuiApplication, SmoScore, SmoToXml, XmlToSmo, SmoToMidi, MidiToSmo, parseMidi, SuiScoreViewOperations } from 'smoosic';
+import { finishQUnit } from '../demoStatus';
+import { loadManifest, loadScoreFile, ScoreManifest, ReferenceScore } from '../scoreFiles';
+import { scoreShape, pitchSequence, measureTicks, timeSignatureText } from './shape';
+import { timeSignatureDemo } from '../timeSignatureDemo';
+import { beamGroupsDemo } from '../beamGroupsDemo';
+
+/**
+ * Logic checks of the packaged Smoosic library (logic.html).  Everything here goes through the names
+ * that 'smoosic' exports, the way an application using the library would.  The checks run in the
+ * browser because the library needs a DOM; they do not compare pictures (see ../../checks/visual.spec.ts).
+ */
+export class logicChecks {
+  static async run() {
+    const domContainer = document.getElementById('outer-container');
+    if (!domContainer) {
+      throw new Error('no outer-container');
+    }
+    const app = await Smo.SuiApplication.configure({ mode: 'library', domContainer });
+    const view = app.view;
+    if (!view) {
+      throw new Error('no view');
+    }
+    const manifest = await loadManifest();
+    logicChecks.manifestChecks(manifest);
+    logicChecks.roundTripChecks(manifest);
+    logicChecks.editChecks(view);
+    logicChecks.featureDemoChecks(view);
+    finishQUnit(QUnit);
+    QUnit.start();
+    return app;
+  }
+  /**
+   * True if this browser has no XSLT and the Smoosic is the published 2.0.5 or earlier, which needs it
+   * to write MusicXML.
+   */
+  static xsltBug(): boolean {
+    const source = (window as any).smoDemo?.smoosic ?? {};
+    const version: string = source.version ?? '';
+    return typeof XSLTProcessor === 'undefined' && source.source === 'published' && /^([01]\.|2\.0\.[0-5]$)/.test(version);
+  }
+  /**
+   * The reference scores cover what the spec asks for (FR-017, SC-006) and all of them load.
+   */
+  static manifestChecks(manifest: ScoreManifest) {
+    QUnit.module('reference scores');
+    QUnit.test('every category is covered', (assert) => {
+      const covered = new Set<string>();
+      manifest.scores.forEach((ss) => ss.covers.forEach((cc) => covered.add(cc)));
+      const missing = manifest.categories.filter((cc) => !covered.has(cc));
+      assert.deepEqual(missing, [], 'categories with no reference score');
+    });
+    QUnit.test('at least six scores are compared visually', (assert) => {
+      assert.ok(manifest.scores.filter((ss) => ss.pages.length > 0).length >= 6);
+    });
+    manifest.scores.forEach((entry) => {
+      QUnit.test(`${entry.name} loads`, async (assert) => {
+        const score = await loadScoreFile(entry.file);
+        assert.ok(score.staves.length > 0, 'has staves');
+        assert.ok(score.staves[0].measures.length > 0, 'has measures');
+      });
+    });
+  }
+  /**
+   * Save each reference score in each format the manifest names and load it again.
+   */
+  static roundTripChecks(manifest: ScoreManifest) {
+    manifest.scores.forEach((entry: ReferenceScore) => {
+      QUnit.module(`round trip ${entry.name}`, (hooks) => {
+        let original: SmoScore;
+        hooks.before(async () => {
+          original = await loadScoreFile(entry.file);
+        });
+        if (entry.roundTrip.includes('smo')) {
+          QUnit.test('SMO JSON', (assert) => {
+            const reloaded = SmoScore.deserialize(JSON.stringify(original.serialize()));
+            assert.deepEqual(scoreShape(reloaded), scoreShape(original), 'staves, measures, voices and notes');
+          });
+        }
+        if (entry.roundTrip.includes('xml')) {
+          // Known issue in the published Smoosic 2.0.5 and earlier: saving MusicXML needs XSLTProcessor,
+          // which Chrome and Edge have removed.  Fixed in the Smoosic source after 2.0.5.  QUnit 'todo'
+          // tests are expected to fail; one that passes is reported, so this is removed with the fix.
+          const xmlTest = logicChecks.xsltBug() ? QUnit.test.todo : QUnit.test;
+          xmlTest('MusicXML', (assert) => {
+            const reloaded = XmlToSmo.convert(SmoToXml.convert(original));
+            assert.equal(reloaded.staves.length, original.staves.length, 'staves');
+            original.staves.forEach((staff, ix) => {
+              assert.equal(reloaded.staves[ix].measures.length, staff.measures.length, `staff ${ix} measures`);
+              assert.deepEqual(measureTicks(reloaded, ix).map((mm) => mm[0]),
+                measureTicks(original, ix).map((mm) => mm[0]), `staff ${ix} measure lengths`);
+              assert.deepEqual(pitchSequence(reloaded, ix), pitchSequence(original, ix), `staff ${ix} pitches`);
+            });
+          });
+        }
+        if (entry.roundTrip.includes('midi')) {
+          // MIDI plays the repeats out and has no notation, so only check that the library can read
+          // back what it wrote: the same number of staves, and some measures of music.
+          QUnit.test('MIDI', (assert) => {
+            const bytes = SmoToMidi.convert(original);
+            assert.ok(bytes && (bytes as any).length > 0, 'MIDI written');
+            const reloaded = new MidiToSmo(parseMidi(bytes), 1024).convert();
+            assert.ok(reloaded.staves.length > 0, 'MIDI read back');
+            assert.ok(reloaded.staves[0].measures.length > 0, 'MIDI has measures');
+          });
+        }
+      });
+    });
+  }
+  /**
+   * Edits through the view, and undo.  Each test starts from a new default score: one 4/4 measure.
+   */
+  static editChecks(view: SuiScoreViewOperations) {
+    const fresh = async () => {
+      const score = SmoScore.getDefaultScore(SmoScore.defaults, null);
+      score.preferences.autoPlay = false;
+      await view.changeScore(score);
+      await view.renderPromise();
+      return scoreShape(view.score);
+    };
+    QUnit.module('edits and undo');
+    QUnit.test('halve a duration', async (assert) => {
+      const before = await fresh();
+      const notesBefore = before[0][0].voices[0].length;
+      await view.batchDurationOperation('halveDuration');
+      await view.renderPromise();
+      const after = scoreShape(view.score);
+      assert.equal(after[0][0].voices[0].length, notesBefore + 1, 'one more note');
+      assert.equal(view.score.staves[0].measures[0].voices[0].notes[0].tickCount, 2048, 'first note is an eighth');
+      await view.undo();
+      await view.renderPromise();
+      assert.deepEqual(scoreShape(view.score), before, 'undo restores the measure');
+    });
+    QUnit.test('set pitches', async (assert) => {
+      const before = await fresh();
+      await view.setPitchesPromise(['c', 'd']);
+      await view.renderPromise();
+      const notes = view.score.staves[0].measures[0].voices[0].notes;
+      assert.deepEqual([notes[0].pitches[0].letter, notes[1].pitches[0].letter], ['c', 'd'], 'pitches set');
+      await view.undo();
+      await view.undo();
+      await view.renderPromise();
+      assert.deepEqual(scoreShape(view.score), before, 'undo restores the measure');
+    });
+    QUnit.test('transpose an octave', async (assert) => {
+      const before = await fresh();
+      const octave = view.score.staves[0].measures[0].voices[0].notes[0].pitches[0].octave;
+      await view.transposeSelections(12);
+      await view.renderPromise();
+      assert.equal(view.score.staves[0].measures[0].voices[0].notes[0].pitches[0].octave, octave + 1, 'up an octave');
+      await view.undo();
+      await view.renderPromise();
+      assert.deepEqual(scoreShape(view.score), before, 'undo restores the measure');
+    });
+    QUnit.test('add a measure', async (assert) => {
+      const before = await fresh();
+      await view.addMeasure(true);
+      await view.renderPromise();
+      assert.equal(view.score.staves[0].measures.length, 2, 'two measures');
+      await view.undo();
+      await view.renderPromise();
+      assert.deepEqual(scoreShape(view.score), before, 'undo removes it');
+    });
+  }
+  /**
+   * The feature demos end with the score they promise.
+   */
+  static featureDemoChecks(view: SuiScoreViewOperations) {
+    QUnit.module('feature demos');
+    QUnit.test('time signature with preserve music', async (assert) => {
+      const before = pitchSequence(timeSignatureDemo.createScore());
+      await timeSignatureDemo.steps(view);
+      const measures = view.score.staves[0].measures;
+      assert.equal(measures.length, 3, 'two 4/4 measures become three 3/4 measures');
+      assert.deepEqual(measures.map((mm) => timeSignatureText(mm)), ['3/4', '3/4', '3/4'], 'all 3/4');
+      assert.deepEqual(pitchSequence(view.score), before, 'the same notes in the same order');
+    });
+    QUnit.test('beam groups', async (assert) => {
+      await beamGroupsDemo.steps(view);
+      const groups = view.score.staves[0].measures.map((mm) => {
+        const prefs: any = mm.modifiers.find((mod: any) => mod.ctor === 'SmoBeamPreferences');
+        return prefs ? prefs.groups : [];
+      });
+      assert.deepEqual(groups, beamGroupsDemo.groups, 'each measure has its beam groups');
+    });
+  }
+}

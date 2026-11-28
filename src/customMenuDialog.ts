@@ -137,17 +137,17 @@ const addDemoMenuOption = (menu: SuiConfiguredMenu) => {
  * we are adding our custom menu option to the SuiNoteMenu.
  */
 export class customMenuApp {
-  static run() {
+  static async run() {
     // Create the DOM scaffolding
-    const dom = document.getElementById('smoo');    
-    if (!dom) {
+    const domContainer = document.getElementById('smoo');
+    if (!domContainer) {
       throw('No element for Smoosic!');
     }
-    Smo.SuiApplication.configure({domContainer:dom});
     const mode: SmoMode = 'application';
-    const config = { mode };
-    Smo.SuiApplication.configure(config);
+    const config = { mode, domContainer };
+    const app = await Smo.SuiApplication.configure(config);
     Smo.SuiMenuCustomizer(addDemoMenuOption, 'SuiNoteMenu');
+    return app;
   }
 }
 

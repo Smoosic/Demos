@@ -5,6 +5,6 @@
  * sound.  See demo.html.
  */
 export declare class mainApp {
-    static run(): void;
+    static run(): Promise<import("smoosic").SuiApplication>;
 }
 //# sourceMappingURL=mainApp.d.ts.map

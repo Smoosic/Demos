@@ -25,5 +25,9 @@ export const Smo = { SuiApplication, SmoScore, IsPitchLetter,
     cardBeamsAndStemsDirectionHtmlEn, cardBeamsAndStemsGroupingHtmlEn,
     cardMeasuresAddDeleteHtmlEn, cardVoicesCreateDeleteHtmlEn, cardPartAddDeleteHtmlEn
    }
+// The QUnit pages add their tests after Smoosic has started, and then start QUnit themselves.
+if (typeof QUnit !== 'undefined') {
+  QUnit.config.autostart = false;
+}
 export const demo = { runner, Smo, QTest, QModule, QStart };
 export default demo;

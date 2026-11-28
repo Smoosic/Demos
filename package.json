@@ -1,23 +1,36 @@
 {
   "name": "SmoosicDemos",
   "dependencies": {
-    "smoosic": "1.0.44",
-    "ts-loader": "^9.2.5",
-    "typedoc": "^0.28.14",    
-    "typescript": "^5.9.3",
-    "express": "^5.1.0",
-    "copy-webpack-plugin": "^12.0.2",
-    "jquery": "^3.6.0",
-    "ts-node": "^10.9.2",
-    "webpack": "^5.89.0",
-    "webpack-cli": "^4.7.2",
     "@types/qunit": "^2.19.11",
-    "qunit": "2.22.0"
+    "copy-webpack-plugin": "^12.0.2",
+    "express": "^5.1.0",
+    "jquery": "^3.6.0",
+    "qunit": "2.22.0",
+    "smoosic": ">=2.0.5",
+    "ts-loader": "^9.2.5",
+    "ts-node": "^10.9.2",
+    "typedoc": "^0.28.14",
+    "typescript": "^5.9.3",
+    "webpack": "^5.89.0",
+    "webpack-cli": "^4.7.2"
   },
   "main": "build/demo.js",
   "scripts": {
     "build": "node ./build/build.js",
+    "build:local": "node ./build/build.js local",
     "types": "node ./build/build.js types",
-    "server": "node ./server.js"
+    "server": "node ./server.js",
+    "typecheck": "tsc --noEmit -p .",
+    "typecheck:local": "tsc --noEmit -p tsconfig-local.json",
+    "check:pages": "playwright test checks/pages.spec.ts",
+    "check:logic": "playwright test checks/logic.spec.ts",
+    "check:visual": "playwright test checks/visual.spec.ts",
+    "check:approve": "playwright test checks/visual.spec.ts --update-snapshots",
+    "check:report": "playwright show-report checks/report",
+    "check": "npm run build && npm run typecheck && npm run check:pages && npm run check:logic && npm run check:visual",
+    "check:local": "npm run build:local && npm run typecheck:local && npm run check:pages && npm run check:logic && npm run check:visual"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
   }
 }

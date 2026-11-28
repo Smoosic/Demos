@@ -1,0 +1,1 @@
+{"version":3,"file":"beamGroupsDemo.d.ts","sourceRoot":"","sources":["../../src/beamGroupsDemo.ts"],"names":[],"mappings":"AACA,OAAO,EAAE,QAAQ,EAAoB,sBAAsB,EAAwB,MAAM,SAAS,CAAC;AACnG;;;GAGG;AACH,qBAAa,cAAc;IACzB,uEAAuE;IACvE,MAAM,CAAC,QAAQ,CAAC,MAAM,EAAE,MAAM,EAAE,EAAE,CAA0B;IAC5D;;OAEG;IACH,MAAM,CAAC,WAAW,IAAI,QAAQ;IAgB9B;;OAEG;WACU,KAAK,CAAC,IAAI,EAAE,sBAAsB;WASlC,GAAG;CAYjB"}

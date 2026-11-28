@@ -1,0 +1,78 @@
+{
+  "description": "Reference scores for the Smoosic demo checks.  Copies of scores in https://github.com/Smoosic/SmoScores, kept here so the checks run offline.  'covers' lists what each score has (checked by hand when the score was added); 'pages' are the pages compared by the visual checks; 'roundTrip' the formats the logic checks save and reload.",
+  "categories": ["staves", "voices", "tuplets", "chords", "ornaments", "articulations", "lyrics", "text", "repeats", "endings", "time-signatures", "key-signatures", "clefs", "multi-page"],
+  "scores": [
+    {
+      "name": "precious-lord",
+      "file": "hymns/Precious Lord.json",
+      "title": "Precious Lord (hymn)",
+      "covers": ["staves", "chords", "lyrics", "text", "key-signatures", "clefs"],
+      "pages": [0],
+      "roundTrip": ["smo", "xml", "midi"],
+      "source": "SmoScores/hymns/Precious Lord.json"
+    },
+    {
+      "name": "bach-invention",
+      "file": "piano/BachInvention.json",
+      "title": "Bach Invention 1",
+      "covers": ["staves", "chords", "ornaments", "articulations", "text", "clefs"],
+      "pages": [0],
+      "roundTrip": ["smo", "xml", "midi"],
+      "source": "SmoScores/piano/BachInvention.json"
+    },
+    {
+      "name": "joplin-entertainer",
+      "file": "piano/Joplin-Entertainer.json",
+      "title": "Joplin, The Entertainer",
+      "covers": ["staves", "voices", "chords", "repeats", "endings", "key-signatures", "clefs", "text", "multi-page"],
+      "pages": [0, 1],
+      "roundTrip": ["smo", "xml"],
+      "source": "SmoScores/piano/Joplin-Entertainer.json"
+    },
+    {
+      "name": "messiah-i-2",
+      "file": "messiah/Messiah-I-2.json",
+      "title": "Handel, Messiah I-2 (five staves, alto clef)",
+      "covers": ["staves", "lyrics", "articulations", "key-signatures", "clefs", "text"],
+      "pages": [0],
+      "roundTrip": ["smo", "xml"],
+      "source": "SmoScores/messiah/Messiah-I-2.json"
+    },
+    {
+      "name": "solovey",
+      "file": "soprano/Solovey.json",
+      "title": "Alyabyev, Solovey (soprano)",
+      "covers": ["staves", "tuplets", "chords", "ornaments", "articulations", "lyrics", "key-signatures", "clefs", "text"],
+      "pages": [0],
+      "roundTrip": ["smo", "xml"],
+      "source": "SmoScores/soprano/Solovey.json"
+    },
+    {
+      "name": "two-minutes",
+      "file": "trumpet/2min.json",
+      "title": "2min (trumpet; time and key changes, tuplets)",
+      "covers": ["staves", "tuplets", "articulations", "time-signatures", "key-signatures", "clefs", "text"],
+      "pages": [0],
+      "roundTrip": ["smo", "xml"],
+      "source": "SmoScores/trumpet/2min.json"
+    },
+    {
+      "name": "adeste-fideles",
+      "file": "hymns/AdesteFideles.json",
+      "title": "Adeste Fideles (pickup measure, voices)",
+      "covers": ["staves", "voices", "chords", "time-signatures", "key-signatures", "clefs", "text"],
+      "pages": [0],
+      "roundTrip": ["smo", "xml", "midi"],
+      "source": "SmoScores/hymns/AdesteFideles.json"
+    },
+    {
+      "name": "postillionlied",
+      "file": "soprano/Postillionlied.json",
+      "title": "Postillionlied (6/8, endings)",
+      "covers": ["staves", "voices", "chords", "lyrics", "endings", "key-signatures", "clefs", "text"],
+      "pages": [0],
+      "roundTrip": ["smo", "xml"],
+      "source": "SmoScores/soprano/Postillionlied.json"
+    }
+  ]
+}

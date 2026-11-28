@@ -31,6 +31,6 @@ export declare class DemoDialog extends SuiDialogAdapterBase<DemoDialogAdapter> 
  * we are adding our custom menu option to the SuiNoteMenu.
  */
 export declare class customMenuApp {
-    static run(): void;
+    static run(): Promise<import("smoosic").SuiApplication>;
 }
 //# sourceMappingURL=customMenuDialog.d.ts.map

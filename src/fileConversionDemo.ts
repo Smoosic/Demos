@@ -1,15 +1,17 @@
 import { Smo } from '../index';
 import { SmoMode, SuiApplication, SmoScore } from 'smoosic';
+import { finishQUnit } from './demoStatus';
 
 declare var $: any;
 /**
- * This demo loads some files and converts between midi, musicxml and smo.
+ * This demo loads some files and converts between midi, musicxml and smo.  The files are copies
+ * of ones in https://smoosic.github.io/SmoScores, kept in ../scores so the tests run offline.
  */
 export class fileConversionApp {
-  static jsonPath = 'https://smoosic.github.io/SmoScores/hymns/Precious Lord.json';
-  static midiTiesPath = 'https://smoosic.github.io/SmoScores/miditest/ties.mid';
-  static midiTripletPath = 'https://smoosic.github.io/SmoScores/miditest/triplet.mid';
-  static midiKeyPath = 'https://smoosic.github.io/SmoScores/miditest/keytime.mid';
+  static jsonPath = '../scores/hymns/Precious Lord.json';
+  static midiTiesPath = '../scores/miditest/ties.mid';
+  static midiTripletPath = '../scores/miditest/triplet.mid';
+  static midiKeyPath = '../scores/miditest/keytime.mid';
   static async run() {
     // Create the DOM scaffolding
     const domContainer = document.getElementById('smoo');    
@@ -21,6 +23,7 @@ export class fileConversionApp {
     const config = { mode, domContainer };
     const application = await Smo.SuiApplication.configure(config);
     await fileConversionApp.tester(application);
+    return application;
   }
   static async tester(application: SuiApplication) {
     const view = application.view!;
@@ -93,6 +96,7 @@ export class fileConversionApp {
         }
       });
     });
+    finishQUnit(QUnit);
     QUnit.start();
   }
 }

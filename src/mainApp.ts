@@ -7,14 +7,14 @@ import { SmoMode } from 'smoosic';
  * sound.  See demo.html.
  */
 export class mainApp {
-  static run() {
+  static async run() {
     // Create the DOM scaffolding
-    const domContainer = document.getElementById('smoo');    
+    const domContainer = document.getElementById('smoo');
     if (!domContainer) {
       throw('No element for Smoosic!');
     }
     const mode: SmoMode = 'application';
     const config = { mode, domContainer };
-    Smo.SuiApplication.configure(config);
+    return await Smo.SuiApplication.configure(config);
   }
 }

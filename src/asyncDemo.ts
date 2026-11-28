@@ -78,7 +78,7 @@ export class asyncDemo {
 
     // Beam the 8th notes and the 16th notes
     await t(() => view.growSelectionLeft(), 3);
-    await view.transposeSelections(12);
+    await view.transposeSelections(12); 
     await view.beamSelections();
     await view.moveSelectionLeft();
     await t(() => view.growSelectionLeft(), 3);
@@ -178,16 +178,19 @@ export class asyncDemo {
     await view.addSlur();
     await view.transposeSelections(-12);
     // It's starting to get kind of crowded.  Set the svgScale to 60%
-    // to make the notes smaller.
+    // to make the notes smaller.  setGlobalLayout needs the layout as it was before the change, so
+    // that it can move the score text to match the new page size and scale.
+    const previousLayout = view.score.layoutManager!.getGlobalLayout();
     await view.setGlobalLayout({
-    pageWidth: 816,
-    pageHeight: 1056,
-    proportionality: 0,
-    maxMeasureSystem: 0,
-    svgScale: 0.6,
-    zoomScale: 1.5,
-    noteSpacing: 1,
-    displayMode: 'vertical'
-  });    
+      pageWidth: 816,
+      pageHeight: 1056,
+      proportionality: 0,
+      maxMeasureSystem: 0,
+      svgScale: 0.6,
+      zoomScale: 1.5,
+      noteSpacing: 1,
+      displayMode: 'vertical'
+    }, previousLayout);
+    return app;
   }
 }

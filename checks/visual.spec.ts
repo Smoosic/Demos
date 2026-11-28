@@ -1,0 +1,36 @@
+import { test, expect, Page } from '@playwright/test';
+import { openPage, announceSource, referenceScores } from './helpers';
+/**
+ * Visual checks: each page of each reference score and of the scripted demos is compared with its
+ * approved picture (the baselines in visual.spec.ts-snapshots).  A difference is shown in the report
+ * (npm run check:report) with the baseline, the new picture and the difference.  To approve a change,
+ * run npm run check:approve, optionally with -- --grep <name>.
+ */
+announceSource();
+const comparePages = async (page: Page, name: string, url: string, pages?: number[]) => {
+  const result = await openPage(page, url);
+  expect(result.status, result.error ?? '').toBe('done');
+  expect(result.pages ?? 0, 'pages drawn').toBeGreaterThan(0);
+  // The demo pages scroll the score inside a container.  Let it grow instead, so each score page can be
+  // scrolled into the window and taken whole.
+  await page.addStyleTag({ content: '#outer-container { overflow: visible !important; height: auto !important; }' });
+  // Smoosic shows its splash screen for a second when it starts; a small score is drawn before it closes.
+  await expect(page.locator('.modal.show'), 'splash screen and other dialogs closed').toHaveCount(0, { timeout: 10000 });
+  const toCompare = pages ?? Array.from({ length: result.pages! }, (_, ix) => ix);
+  for (const pg of toCompare) {
+    const locator = page.locator(`#smoosic-svg-div-${pg}`);
+    await expect(locator, `${name} has page ${pg}`).toHaveCount(1);
+    await locator.scrollIntoViewIfNeeded();
+    await expect(locator).toHaveScreenshot(`${name}-p${pg}.png`);
+  }
+}
+for (const score of referenceScores().filter((ss) => ss.pages.length > 0)) {
+  test(score.name, async ({ page }) => {
+    await comparePages(page, score.name, `/test/reference.html?score=${score.name}`, score.pages);
+  });
+}
+for (const demo of ['syncDemo', 'asyncDemo', 'timeSignatureDemo', 'beamGroupsDemo']) {
+  test(demo, async ({ page }) => {
+    await comparePages(page, demo, `/test/${demo}.html`);
+  });
+}
