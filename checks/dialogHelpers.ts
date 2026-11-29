@@ -104,6 +104,8 @@ export interface DialogHandle {
   title: Locator,
   ok: Locator,
   cancel: Locator,
+  /** the one button of a dialog that offers only Close */
+  close: Locator,
   remove: Locator,
   control: (suffix: string) => Locator
 }
@@ -121,6 +123,7 @@ export const dialog = (page: Page, title: string): DialogHandle => {
     title: root.locator(titleSelector),
     ok: root.locator('button.ok-button'),
     cancel: root.locator('button.cancel-button'),
+    close: root.locator('button.close-button'),
     remove: root.locator('.buttonContainer button', { hasText: exact('Remove') }),
     control: (name: string) => name.startsWith('text=')
       ? root.getByText(name.slice(5), { exact: true }).first()

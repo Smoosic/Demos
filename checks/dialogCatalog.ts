@@ -45,6 +45,11 @@ export interface DialogCheck {
   edit?: { control: string, value: string | boolean, then?: string, read: AppReader, expected: any },
   /** when the dialog changes the score: as each control changes, on OK, or not at all */
   applies: 'live' | 'ok' | 'none',
+  /**
+   * the dialog offers only Close (no OK or Cancel), because it applies each change as it is made;
+   * the check makes the change, closes the dialog and checks the change was kept
+   */
+  closeOnly?: boolean,
   /** for a dialog with a Remove button: is the marking still in the score? */
   remove?: { present: AppReader },
   /** a check of its own after the dialog is open, instead of the OK and Cancel steps (print, save) */
@@ -204,8 +209,9 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => JSON.stringify(app.view.score.staves[0].measures[0].voices[0].notes[0].getTrueLyrics()
         .map((ll: any) => ll.serialize())).includes('la')
     },
-    applies: 'ok',
-    knownIssue: 'DLG-007: Cancel keeps the text typed in the lyric, chord and annotation editors'
+    applies: 'live',
+    closeOnly: true,
+    fixedInSource: 'DLG-007: Cancel kept the text typed in the editor; the dialog now offers only Close (#46)'
   },
   {
     name: 'Text: chords',
@@ -217,8 +223,9 @@ export const dialogChecks: DialogCheck[] = [
       control: 'css=.tiptap', value: 'G7', expected: true,
       read: (app) => app.view.score.staves[0].measures[0].voices[0].notes[0].getChords().length > 0
     },
-    applies: 'ok',
-    knownIssue: 'DLG-007: Cancel keeps the text typed in the lyric, chord and annotation editors'
+    applies: 'live',
+    closeOnly: true,
+    fixedInSource: 'DLG-007: Cancel kept the text typed in the editor; the dialog now offers only Close (#46)'
   },
   {
     name: 'Text: annotations',
@@ -231,8 +238,9 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => JSON.stringify(app.view.score.staves[0].measures[0].voices[0].notes[0].getAnnotations()
         .map((ll: any) => ll.serialize())).includes('dolce')
     },
-    applies: 'ok',
-    knownIssue: 'DLG-007: Cancel keeps the text typed in the lyric, chord and annotation editors'
+    applies: 'live',
+    closeOnly: true,
+    fixedInSource: 'DLG-007: Cancel kept the text typed in the editor; the dialog now offers only Close (#46)'
   },
   {
     name: 'Text: dynamics',
