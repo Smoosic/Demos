@@ -520,11 +520,13 @@ export const dialogChecks: DialogCheck[] = [
     open: [{ menu: 'scoreMenu', entry: 'Score Layout' }],
     controls: ['page-size-select-select-button', 'page-width-input-text', 'zoom-scale-input-text', 'note-spacing-input-text'],
     edit: {
-      control: 'note-spacing-input-text', value: '2', expected: 2,
-      read: (app) => app.view.score.layoutManager.getGlobalLayout().noteSpacing
+      // the score shown and the score that is saved
+      control: 'note-spacing-input-text', value: '2', expected: [2, 2],
+      read: (app) => [app.view.score.layoutManager.getGlobalLayout().noteSpacing,
+        app.view.storeScore.layoutManager.getGlobalLayout().noteSpacing]
     },
     applies: 'live',
-    knownIssue: 'DLG-006: Score Layout: note spacing, zoom and measures per system are not saved and Cancel does not undo them'
+    fixedInSource: 'DLG-006: Score Layout did not save note spacing, zoom or measures per system, and Cancel did not undo them (#45)'
   },
   {
     name: 'Score: view',
