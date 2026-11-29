@@ -171,16 +171,22 @@ export const dialogChecks: DialogCheck[] = [
     title: 'Text Bracket Properties',
     ...lineMarking('Cresc. Bracket'),
     controls: ['line-text', 'position-select-button', 'text', 'superscript'],
+    // text brackets are kept in the staff's textBrackets list only (#50)
     current: {
       control: 'text',
-      read: (app) => app.view.score.staves[0].renderableModifiers.find((m: any) => m.ctor === 'SmoStaffTextBracket').text
+      read: (app) => app.view.score.staves[0].textBrackets[0].text
     },
     edit: {
       control: 'superscript', value: 'poco', expected: 'poco',
-      read: (app) => app.view.score.staves[0].renderableModifiers.find((m: any) => m.ctor === 'SmoStaffTextBracket')?.superscript
+      read: (app) => {
+        const staff = app.view.score.staves[0];
+        return staff.modifiers.some((m: any) => m.ctor === 'SmoStaffTextBracket') ? 'a bracket is in modifiers'
+          : staff.textBrackets[0]?.superscript;
+      }
     },
     applies: 'live',
-    remove: { present: (app) => app.view.score.staves[0].renderableModifiers.some((m: any) => m.ctor === 'SmoStaffTextBracket') }
+    remove: { present: (app) => app.view.score.staves[0].renderableModifiers.some((m: any) => m.ctor === 'SmoStaffTextBracket') },
+    fixedInSource: 'DLG-005: text brackets were added to the staff modifiers instead of its textBrackets list (#50)'
   },
   // ---------------------------------------------------------------- Text
   {
