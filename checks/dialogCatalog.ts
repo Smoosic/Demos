@@ -376,7 +376,7 @@ export const dialogChecks: DialogCheck[] = [
       }
     },
     applies: 'live',
-    knownIssue: 'DLG-008: the Pitches dialog moves the selection to the next note when it opens'
+    fixedInSource: 'DLG-008: the Pitches dialog moved the selection to the next note when it opened (#47)'
   },
   {
     name: 'Notes: articulations',
