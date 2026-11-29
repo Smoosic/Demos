@@ -42,6 +42,12 @@ const openDialog = async (ed: EditorPage, check: DialogCheck, steps: Step[] = ch
   }
   const dlg = dialog(ed.page, check.title);
   await expectOpen(ed.page, check.title);
+  if (check.closeOnly) {
+    await expect(dlg.close, 'Close button').toBeVisible();
+    await expect(dlg.ok, 'no OK button').toHaveCount(0);
+    await expect(dlg.cancel, 'no Cancel button').toHaveCount(0);
+    return dlg;
+  }
   await expect(dlg.ok, 'OK button').toBeVisible();
   // a message box (print) has OK only; its own check covers it
   if (!check.special) {
@@ -118,7 +124,22 @@ for (const check of dialogChecks) {
     }
 
     const canReopen = check.reopen !== 'none';
-    if (check.applies === 'none' || !check.edit) {
+    if (check.closeOnly) {
+      // a dialog with only Close keeps every change
+      await test.step('a change is kept when the dialog closes', async () => {
+        if (check.edit) {
+          expect(await readScore(page, check.edit.read), 'the setting to change already has the new value')
+            .not.toEqual(check.edit.expected);
+          await makeEdit(page, dlg, check);
+        }
+        await dlg.close.click();
+        await expectClosed(page, check.title);
+        if (check.edit) {
+          expect(await readScore(page, check.edit.read)).toEqual(check.edit.expected);
+        }
+        noErrors(ed, 'when closing');
+      });
+    } else if (check.applies === 'none' || !check.edit) {
       // a dialog that cannot be opened again is still open for its Remove step
       if (canReopen || !check.remove) {
         await test.step('Cancel closes it', async () => {

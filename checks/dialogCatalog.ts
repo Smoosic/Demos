@@ -45,6 +45,11 @@ export interface DialogCheck {
   edit?: { control: string, value: string | boolean, then?: string, read: AppReader, expected: any },
   /** when the dialog changes the score: as each control changes, on OK, or not at all */
   applies: 'live' | 'ok' | 'none',
+  /**
+   * the dialog offers only Close (no OK or Cancel), because it applies each change as it is made;
+   * the check makes the change, closes the dialog and checks the change was kept
+   */
+  closeOnly?: boolean,
   /** for a dialog with a Remove button: is the marking still in the score? */
   remove?: { present: AppReader },
   /** a check of its own after the dialog is open, instead of the OK and Cancel steps (print, save) */
@@ -166,16 +171,22 @@ export const dialogChecks: DialogCheck[] = [
     title: 'Text Bracket Properties',
     ...lineMarking('Cresc. Bracket'),
     controls: ['line-text', 'position-select-button', 'text', 'superscript'],
+    // text brackets are kept in the staff's textBrackets list only (#50)
     current: {
       control: 'text',
-      read: (app) => app.view.score.staves[0].renderableModifiers.find((m: any) => m.ctor === 'SmoStaffTextBracket').text
+      read: (app) => app.view.score.staves[0].textBrackets[0].text
     },
     edit: {
       control: 'superscript', value: 'poco', expected: 'poco',
-      read: (app) => app.view.score.staves[0].renderableModifiers.find((m: any) => m.ctor === 'SmoStaffTextBracket')?.superscript
+      read: (app) => {
+        const staff = app.view.score.staves[0];
+        return staff.modifiers.some((m: any) => m.ctor === 'SmoStaffTextBracket') ? 'a bracket is in modifiers'
+          : staff.textBrackets[0]?.superscript;
+      }
     },
     applies: 'live',
-    remove: { present: (app) => app.view.score.staves[0].renderableModifiers.some((m: any) => m.ctor === 'SmoStaffTextBracket') }
+    remove: { present: (app) => app.view.score.staves[0].renderableModifiers.some((m: any) => m.ctor === 'SmoStaffTextBracket') },
+    fixedInSource: 'DLG-005: text brackets were added to the staff modifiers instead of its textBrackets list (#50)'
   },
   // ---------------------------------------------------------------- Text
   {
@@ -204,8 +215,9 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => JSON.stringify(app.view.score.staves[0].measures[0].voices[0].notes[0].getTrueLyrics()
         .map((ll: any) => ll.serialize())).includes('la')
     },
-    applies: 'ok',
-    knownIssue: 'DLG-007: Cancel keeps the text typed in the lyric, chord and annotation editors'
+    applies: 'live',
+    closeOnly: true,
+    fixedInSource: 'DLG-007: Cancel kept the text typed in the editor; the dialog now offers only Close (#46)'
   },
   {
     name: 'Text: chords',
@@ -217,8 +229,9 @@ export const dialogChecks: DialogCheck[] = [
       control: 'css=.tiptap', value: 'G7', expected: true,
       read: (app) => app.view.score.staves[0].measures[0].voices[0].notes[0].getChords().length > 0
     },
-    applies: 'ok',
-    knownIssue: 'DLG-007: Cancel keeps the text typed in the lyric, chord and annotation editors'
+    applies: 'live',
+    closeOnly: true,
+    fixedInSource: 'DLG-007: Cancel kept the text typed in the editor; the dialog now offers only Close (#46)'
   },
   {
     name: 'Text: annotations',
@@ -231,8 +244,9 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => JSON.stringify(app.view.score.staves[0].measures[0].voices[0].notes[0].getAnnotations()
         .map((ll: any) => ll.serialize())).includes('dolce')
     },
-    applies: 'ok',
-    knownIssue: 'DLG-007: Cancel keeps the text typed in the lyric, chord and annotation editors'
+    applies: 'live',
+    closeOnly: true,
+    fixedInSource: 'DLG-007: Cancel kept the text typed in the editor; the dialog now offers only Close (#46)'
   },
   {
     name: 'Text: dynamics',
@@ -376,7 +390,7 @@ export const dialogChecks: DialogCheck[] = [
       }
     },
     applies: 'live',
-    knownIssue: 'DLG-008: the Pitches dialog moves the selection to the next note when it opens'
+    fixedInSource: 'DLG-008: the Pitches dialog moved the selection to the next note when it opened (#47)'
   },
   {
     name: 'Notes: articulations',
@@ -512,11 +526,13 @@ export const dialogChecks: DialogCheck[] = [
     open: [{ menu: 'scoreMenu', entry: 'Score Layout' }],
     controls: ['page-size-select-select-button', 'page-width-input-text', 'zoom-scale-input-text', 'note-spacing-input-text'],
     edit: {
-      control: 'note-spacing-input-text', value: '2', expected: 2,
-      read: (app) => app.view.score.layoutManager.getGlobalLayout().noteSpacing
+      // the score shown and the score that is saved
+      control: 'note-spacing-input-text', value: '2', expected: [2, 2],
+      read: (app) => [app.view.score.layoutManager.getGlobalLayout().noteSpacing,
+        app.view.storeScore.layoutManager.getGlobalLayout().noteSpacing]
     },
     applies: 'live',
-    knownIssue: 'DLG-006: Score Layout: note spacing, zoom and measures per system are not saved and Cancel does not undo them'
+    fixedInSource: 'DLG-006: Score Layout did not save note spacing, zoom or measures per system, and Cancel did not undo them (#45)'
   },
   {
     name: 'Score: view',
@@ -629,5 +645,20 @@ export const dialogChecks: DialogCheck[] = [
     localCopies: { 'https://smoosic.github.io/SmoScores/links/smoLibrary.json': 'scores/library/smoLibrary.json' },
     controls: ['text=Piano Music', 'text=Hymn Arrangements'],
     applies: 'none'
+  },
+  {
+    // offline: the library index cannot be fetched, so the editor says so
+    name: 'Library: offline',
+    title: 'Music Library',
+    open: [{ left: 'libraryMenu' }],
+    controls: [],
+    applies: 'none',
+    special: async (page: Page) => {
+      const message = page.locator('.attributeModal', { hasText: 'could not be loaded' });
+      await message.waitFor({ state: 'visible' });
+      await message.locator('button.ok-button').click();
+      await message.waitFor({ state: 'detached' });
+    },
+    localOnly: 'before Smoosic 2.0.6 the library showed nothing when it could not be loaded (#48)'
   }
 ];
