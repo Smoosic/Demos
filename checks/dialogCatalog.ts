@@ -629,5 +629,20 @@ export const dialogChecks: DialogCheck[] = [
     localCopies: { 'https://smoosic.github.io/SmoScores/links/smoLibrary.json': 'scores/library/smoLibrary.json' },
     controls: ['text=Piano Music', 'text=Hymn Arrangements'],
     applies: 'none'
+  },
+  {
+    // offline: the library index cannot be fetched, so the editor says so
+    name: 'Library: offline',
+    title: 'Music Library',
+    open: [{ left: 'libraryMenu' }],
+    controls: [],
+    applies: 'none',
+    special: async (page: Page) => {
+      const message = page.locator('.attributeModal', { hasText: 'could not be loaded' });
+      await message.waitFor({ state: 'visible' });
+      await message.locator('button.ok-button').click();
+      await message.waitFor({ state: 'detached' });
+    },
+    localOnly: 'before Smoosic 2.0.6 the library showed nothing when it could not be loaded (#48)'
   }
 ];
