@@ -59,9 +59,11 @@ export const announceSource = () => {
 }
 /**
  * Open a demo page, refusing every request that does not go to the local server, and wait until the
- * page says it has finished (or 60 seconds).
+ * page says it has finished (or 60 seconds).  `localCopies` answers some requests to other sites with
+ * a file of this project instead (remote URL -> path from the project folder).
  */
-export const openPage = async (page: Page, url: string, timeout: number = 60000): Promise<PageResult> => {
+export const openPage = async (page: Page, url: string, timeout: number = 60000,
+  localCopies: Record<string, string> = {}): Promise<PageResult> => {
   const blocked: string[] = [];
   const errors: string[] = [];
   await page.route('**/*', async (route) => {
@@ -69,6 +71,8 @@ export const openPage = async (page: Page, url: string, timeout: number = 60000)
     const hostname = new URL(requestUrl).hostname;
     if (hostname === 'localhost' || requestUrl.startsWith('data:') || requestUrl.startsWith('blob:')) {
       await route.continue();
+    } else if (localCopies[requestUrl]) {
+      await route.fulfill({ path: path.join(__dirname, '..', localCopies[requestUrl]) });
     } else {
       blocked.push(requestUrl);
       await route.abort();

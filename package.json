@@ -24,11 +24,12 @@
     "typecheck:local": "tsc --noEmit -p tsconfig-local.json",
     "check:pages": "playwright test checks/pages.spec.ts",
     "check:logic": "playwright test checks/logic.spec.ts",
+    "check:dialogs": "playwright test checks/dialogs.spec.ts",
     "check:visual": "playwright test checks/visual.spec.ts",
     "check:approve": "playwright test checks/visual.spec.ts --update-snapshots",
     "check:report": "playwright show-report checks/report",
-    "check": "npm run build && npm run typecheck && npm run check:pages && npm run check:logic && npm run check:visual",
-    "check:local": "npm run build:local && npm run typecheck:local && npm run check:pages && npm run check:logic && npm run check:visual"
+    "check": "npm run build && npm run typecheck && npm run check:pages && npm run check:logic && npm run check:dialogs && npm run check:visual",
+    "check:local": "npm run build:local && npm run typecheck:local && npm run check:pages && npm run check:logic && npm run check:dialogs && npm run check:visual"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1"

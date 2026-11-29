@@ -77,10 +77,11 @@ npx playwright install chromium
 
 | Command | What it does |
 |---------|--------------|
-| `npm run check` | Build against the installed Smoosic, type check, then run the page, logic and visual checks |
+| `npm run check` | Build against the installed Smoosic, type check, then run the page, logic, dialog and visual checks |
 | `npm run check:local` | The same, against the Smoosic checkout next to this one (`../Smoosic`), to test changes before they are published.  From Smoosic, `npm run test:demos` does this |
 | `npm run check:pages` | Every demo page finishes without errors |
 | `npm run check:logic` | The QUnit checks in `logic.html` and `fileConversionDemo.html` |
+| `npm run check:dialogs` | Every major dialog of the editor opens and works (see [Dialog checks](#dialog-checks)).  `npm run check:dialogs -- --grep "Lines: slur"` checks one dialog |
 | `npm run check:visual` | Each page of each reference score and scripted demo matches its approved picture |
 | `npm run check:approve` | Replace the approved pictures that differ (after a drawing change you want).  `npm run check:approve -- --grep <name>` approves one score only |
 | `npm run check:report` | Open the report of the last run: a failed picture shows the approved one, the new one and the difference |
@@ -97,3 +98,22 @@ Known issues in the published Smoosic 2.0.5, fixed in the Smoosic source and exp
 When the fix is published these tests start to pass, and Playwright and QUnit report that, so the markings can be removed (`sampleLoadingBug` in `checks/helpers.ts`, `xsltBug` in `src/checks/logicChecks.ts`).
 
 To add a reference score, copy it into `scores/`, add it to `scores/manifest.json` (what it covers, which pages to compare, which formats to round-trip) and run `npm run check:approve -- --grep <name>`.
+
+### Dialog checks
+`checks/dialogs.spec.ts` opens each major Smoosic dialog in the full editor (`demo.html`) the way a user does: from a menu, the ribbon, a key, or by selecting a marking in the score (Alt+Right, then Enter).  For each dialog it:
+1. gets the score ready (for example enters two notes and adds a slur);
+2. opens the dialog and checks its title, its controls and its OK and Cancel buttons;
+3. checks a control shows the value from the score;
+4. changes one setting and checks the score changed (at once, or only after OK, depending on the dialog);
+5. checks Cancel puts the score back, OK keeps the change, and Remove (where offered) removes the marking.
+
+Any error in the page or the browser console fails the check.  Each dialog is checked in a fresh page, so one broken dialog does not affect the others.  The checks read the score through `window.smoApp`, which `src/demoStatus.ts` sets to the running application for the checks only.
+
+The dialogs are listed in `checks/dialogCatalog.ts`.  To check another dialog, add an entry there: its name and title, the steps that get the score ready and open it, the controls it shows, the setting to change with a function that reads it from the score, and when the change is applied.  The helpers are in `checks/dialogHelpers.ts`.
+
+Marks on an entry:
+* `knownIssue: 'DLG-nnn: …'`: a known problem in the dialog.  The check is expected to fail; when the problem is fixed, Playwright reports that it passed, and the mark can be removed.  The problems are listed in Smoosic's `specs/045-dialog-regression-tests/issues.md`.
+* `fixedInSource: 'DLG-nnn: …'`: a problem fixed in the Smoosic source after the published 2.0.5; expected to fail only against the published package.
+* `localOnly: '<reason>'`: the dialog changed after the published Smoosic, so it is checked only against the local one.
+
+The editor's Save and Open need `jszip.js` next to `smoosic.js`, as in the Smoosic application page; the server serves it from the same Smoosic at `/smoosic-release/`.

@@ -54,6 +54,9 @@ export const runDemo = async (entry: () => Promise<SuiApplication | null | void>
       return;
     }
     if (app && app.view) {
+      // Test hook for the browser checks only (../checks/dialogs.spec.ts reads the score through it to
+      // tell whether a dialog's change was applied).  Nothing in the demo pages uses it.
+      win.smoApp = app;
       await app.view.renderPromise();
     }
     await document.fonts.ready;

@@ -12,6 +12,12 @@ const stylesRoot = local
 app.use('/smoosic-styles', express.static(stylesRoot));
 // Smoosic's stylesheets load their fonts from '../styles/fonts/', which from /smoosic-styles/ is /styles/fonts/.
 app.use('/styles/fonts', express.static(path.join(stylesRoot, 'fonts')));
+// Scripts that the Smoosic application page loads beside smoosic.js (jszip.js, used to save and open
+// .mxl and archive files), from the same Smoosic.
+const releaseRoot = local
+  ? path.join(__dirname, '..', 'Smoosic', 'release')
+  : path.join(__dirname, 'node_modules', 'smoosic', 'release');
+app.use('/smoosic-release', express.static(releaseRoot));
 app.use('/vendor', express.static(path.join(__dirname, 'node_modules', 'jquery', 'dist')));
 app.use(express.static(fileRoot));
 
