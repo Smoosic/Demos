@@ -4,75 +4,75 @@
   "scores": [
     {
       "name": "precious-lord",
-      "file": "hymns/Precious Lord.json",
+      "file": "hymns/Precious Lord.smz",
       "title": "Precious Lord (hymn)",
       "covers": ["staves", "chords", "lyrics", "text", "key-signatures", "clefs"],
       "pages": [0],
       "roundTrip": ["smo", "xml", "midi"],
-      "source": "SmoScores/hymns/Precious Lord.json"
+      "source": "SmoScores/hymns/Precious Lord.smz"
     },
     {
       "name": "bach-invention",
-      "file": "piano/BachInvention.json",
+      "file": "piano/BachInvention.smz",
       "title": "Bach Invention 1",
       "covers": ["staves", "chords", "ornaments", "articulations", "text", "clefs"],
       "pages": [0],
       "roundTrip": ["smo", "xml", "midi"],
-      "source": "SmoScores/piano/BachInvention.json"
+      "source": "SmoScores/piano/BachInvention.smz"
     },
     {
       "name": "joplin-entertainer",
-      "file": "piano/Joplin-Entertainer.json",
+      "file": "piano/Joplin-Entertainer.smz",
       "title": "Joplin, The Entertainer",
       "covers": ["staves", "voices", "chords", "repeats", "endings", "key-signatures", "clefs", "text", "multi-page"],
       "pages": [0, 1],
       "roundTrip": ["smo", "xml"],
-      "source": "SmoScores/piano/Joplin-Entertainer.json"
+      "source": "SmoScores/piano/Joplin-Entertainer.smz"
     },
     {
       "name": "messiah-i-2",
-      "file": "messiah/Messiah-I-2.json",
+      "file": "messiah/Messiah-I-2.smz",
       "title": "Handel, Messiah I-2 (five staves, alto clef)",
       "covers": ["staves", "lyrics", "articulations", "key-signatures", "clefs", "text"],
       "pages": [0],
       "roundTrip": ["smo", "xml"],
-      "source": "SmoScores/messiah/Messiah-I-2.json"
+      "source": "SmoScores/messiah/Messiah-I-2.smz"
     },
     {
       "name": "solovey",
-      "file": "soprano/Solovey.json",
+      "file": "soprano/Solovey.smz",
       "title": "Alyabyev, Solovey (soprano)",
       "covers": ["staves", "tuplets", "chords", "ornaments", "articulations", "lyrics", "key-signatures", "clefs", "text"],
       "pages": [0],
       "roundTrip": ["smo", "xml"],
-      "source": "SmoScores/soprano/Solovey.json"
+      "source": "SmoScores/soprano/Solovey.smz"
     },
     {
       "name": "two-minutes",
-      "file": "trumpet/2min.json",
+      "file": "trumpet/2min.smz",
       "title": "2min (trumpet; time and key changes, tuplets)",
       "covers": ["staves", "tuplets", "articulations", "time-signatures", "key-signatures", "clefs", "text"],
       "pages": [0],
       "roundTrip": ["smo", "xml"],
-      "source": "SmoScores/trumpet/2min.json"
+      "source": "SmoScores/trumpet/2min.smz"
     },
     {
       "name": "adeste-fideles",
-      "file": "hymns/AdesteFideles.json",
+      "file": "hymns/AdesteFideles.smz",
       "title": "Adeste Fideles (pickup measure, voices)",
       "covers": ["staves", "voices", "chords", "time-signatures", "key-signatures", "clefs", "text"],
       "pages": [0],
       "roundTrip": ["smo", "xml", "midi"],
-      "source": "SmoScores/hymns/AdesteFideles.json"
+      "source": "SmoScores/hymns/AdesteFideles.smz"
     },
     {
       "name": "postillionlied",
-      "file": "soprano/Postillionlied.json",
+      "file": "soprano/Postillionlied.smz",
       "title": "Postillionlied (6/8, endings)",
       "covers": ["staves", "voices", "chords", "lyrics", "endings", "key-signatures", "clefs", "text"],
       "pages": [0],
       "roundTrip": ["smo", "xml"],
-      "source": "SmoScores/soprano/Postillionlied.json"
+      "source": "SmoScores/soprano/Postillionlied.smz"
     }
   ]
 }

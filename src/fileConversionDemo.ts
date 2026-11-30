@@ -8,7 +8,7 @@ declare var $: any;
  * of ones in https://smoosic.github.io/SmoScores, kept in ../scores so the tests run offline.
  */
 export class fileConversionApp {
-  static jsonPath = '../scores/hymns/Precious Lord.json';
+  static scorePath = '../scores/hymns/Precious Lord.smz';
   static midiTiesPath = '../scores/miditest/ties.mid';
   static midiTripletPath = '../scores/miditest/triplet.mid';
   static midiKeyPath = '../scores/miditest/keytime.mid';
@@ -29,7 +29,7 @@ export class fileConversionApp {
     const view = application.view!;
     QUnit.module('load', (hooks) => {
       hooks.before(async () => {
-        await view.loadRemoteScore(fileConversionApp.jsonPath);
+        await view.loadRemoteScore(fileConversionApp.scorePath);
         await view.renderPromise();    
       });
       QUnit.test('load', assert => {
@@ -39,7 +39,7 @@ export class fileConversionApp {
     });
     QUnit.module('convert xml', (hooks) => {
       hooks.before(async () => {
-        await view.loadRemoteScore(fileConversionApp.jsonPath);
+        await view.loadRemoteScore(fileConversionApp.scorePath);
         await view.renderPromise();    
         const xml = Smo.SmoToXml.convert(view.score);
         const newScore = Smo.XmlToSmo.convert(xml);

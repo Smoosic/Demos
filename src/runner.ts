@@ -36,8 +36,8 @@ export class runner {
     await runDemo(() => asyncDemo.run());
   }
   static async asyncLoadFile() {
-    // A copy of https://smoosic.github.io/SmoScores/hymns/Precious Lord.json
-    const path = '../scores/hymns/Precious Lord.json';
+    // A copy of https://smoosic.github.io/SmoScores/hymns/Precious Lord.smz
+    const path = '../scores/hymns/Precious Lord.smz';
     await runDemo(() => Smo.SuiApplication.configure({
       mode: 'library',
       domContainer: 'outer-container',

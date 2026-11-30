@@ -1,4 +1,4 @@
-import { SmoScore, XmlToSmo } from 'smoosic';
+import { SmoScore, SmoScoreArchive, XmlToSmo } from 'smoosic';
 /**
  * The reference scores in ../scores, described by ../scores/manifest.json.
  */
@@ -25,12 +25,16 @@ export const loadManifest = async (): Promise<ScoreManifest> => {
 }
 const fileUrl = (file: string) => scoresPath + file.split('/').map((part) => encodeURIComponent(part)).join('/');
 /**
- * Load a reference score file: SMO JSON, or MusicXML.
+ * Load a reference score file: a .smz score (the form the library uses), SMO JSON, or MusicXML.
  */
 export const loadScoreFile = async (file: string): Promise<SmoScore> => {
   const response = await fetch(fileUrl(file));
   if (!response.ok) {
     throw new Error(`cannot load ${file}: ${response.status}`);
+  }
+  if (file.endsWith('.smz')) {
+    // the same call Smoosic uses to open a file
+    return await SmoScoreArchive.load(new Uint8Array(await response.arrayBuffer()));
   }
   const text = await response.text();
   if (file.endsWith('.xml')) {
