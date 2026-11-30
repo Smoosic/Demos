@@ -56,6 +56,8 @@ export interface DialogCheck {
   special?: (page: Page) => Promise<void>,
   /** skip against the published Smoosic, for this reason (the dialog changed after the release) */
   localOnly?: string,
+  /** skip against the local Smoosic, for this reason (the dialog changed after the release; a localOnly check replaces it) */
+  publishedOnly?: string,
   /** 'DLG-nnn: text': a known problem listed in specs/045-dialog-regression-tests/issues.md */
   knownIssue?: string,
   /**
@@ -517,7 +519,22 @@ export const dialogChecks: DialogCheck[] = [
       control: 'page-width-input-text', value: '40', expected: 40,
       read: (app) => app.view.score.layoutManager.getPageLayouts()[0].leftMargin
     },
-    applies: 'live'
+    applies: 'live',
+    publishedOnly: 'the Page Layout fields have their own ids after Smoosic 2.0.5 (Smoosic PR #56); see the next check'
+  },
+  {
+    name: 'Score: page layout (field ids)',
+    title: 'Page Layout',
+    prepare: secondPart,
+    open: [{ menu: 'scoreMenu', entry: 'Page Margins' }],
+    controls: ['left-margin-text', 'right-margin-text', 'top-margin-text', 'bottom-margin-text', 'inter-gap-text',
+      'intra-gap-text', 'apply-to-select-select-button'],
+    edit: {
+      control: 'left-margin-text', value: '40', expected: 40,
+      read: (app) => app.view.score.layoutManager.getPageLayouts()[0].leftMargin
+    },
+    applies: 'live',
+    localOnly: 'the Page Layout fields have their own ids after Smoosic 2.0.5 (Smoosic PR #56, which fixed DLG-004)'
   },
   {
     name: 'Score: global layout',
@@ -643,7 +660,7 @@ export const dialogChecks: DialogCheck[] = [
     title: 'Music Library',
     open: [{ left: 'libraryMenu' }],
     localCopies: { 'https://smoosic.github.io/SmoScores/links/smoLibrary.json': 'scores/library/smoLibrary.json' },
-    controls: ['text=Piano Music', 'text=Hymn Arrangements'],
+    controls: ['text=Piano Music', 'text=Hymn Arrangements', 'text=Shows (plays and movies)'],
     applies: 'none'
   },
   {
