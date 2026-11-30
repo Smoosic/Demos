@@ -15861,7 +15861,7 @@ class fileConversionApp {
             const view = application.view;
             QUnit.module('load', (hooks) => {
                 hooks.before(() => __awaiter(this, void 0, void 0, function* () {
-                    yield view.loadRemoteScore(fileConversionApp.jsonPath);
+                    yield view.loadRemoteScore(fileConversionApp.scorePath);
                     yield view.renderPromise();
                 }));
                 QUnit.test('load', assert => {
@@ -15871,7 +15871,7 @@ class fileConversionApp {
             });
             QUnit.module('convert xml', (hooks) => {
                 hooks.before(() => __awaiter(this, void 0, void 0, function* () {
-                    yield view.loadRemoteScore(fileConversionApp.jsonPath);
+                    yield view.loadRemoteScore(fileConversionApp.scorePath);
                     yield view.renderPromise();
                     const xml = _index__WEBPACK_IMPORTED_MODULE_0__.Smo.SmoToXml.convert(view.score);
                     const newScore = _index__WEBPACK_IMPORTED_MODULE_0__.Smo.XmlToSmo.convert(xml);
@@ -15933,7 +15933,7 @@ class fileConversionApp {
         });
     }
 }
-fileConversionApp.jsonPath = '../scores/hymns/Precious Lord.json';
+fileConversionApp.scorePath = '../scores/hymns/Precious Lord.smz';
 fileConversionApp.midiTiesPath = '../scores/miditest/ties.mid';
 fileConversionApp.midiTripletPath = '../scores/miditest/triplet.mid';
 fileConversionApp.midiKeyPath = '../scores/miditest/keytime.mid';
@@ -16118,8 +16118,8 @@ class runner {
     }
     static asyncLoadFile() {
         return __awaiter(this, void 0, void 0, function* () {
-            // A copy of https://smoosic.github.io/SmoScores/hymns/Precious Lord.json
-            const path = '../scores/hymns/Precious Lord.json';
+            // A copy of https://smoosic.github.io/SmoScores/hymns/Precious Lord.smz
+            const path = '../scores/hymns/Precious Lord.smz';
             yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_10__.runDemo)(() => _index__WEBPACK_IMPORTED_MODULE_3__.Smo.SuiApplication.configure({
                 mode: 'library',
                 domContainer: 'outer-container',
@@ -16220,12 +16220,16 @@ const loadManifest = () => __awaiter(void 0, void 0, void 0, function* () {
 });
 const fileUrl = (file) => scoresPath + file.split('/').map((part) => encodeURIComponent(part)).join('/');
 /**
- * Load a reference score file: SMO JSON, or MusicXML.
+ * Load a reference score file: a .smz score (the form the library uses), SMO JSON, or MusicXML.
  */
 const loadScoreFile = (file) => __awaiter(void 0, void 0, void 0, function* () {
     const response = yield fetch(fileUrl(file));
     if (!response.ok) {
         throw new Error(`cannot load ${file}: ${response.status}`);
+    }
+    if (file.endsWith('.smz')) {
+        // the same call Smoosic uses to open a file
+        return yield smoosic__WEBPACK_IMPORTED_MODULE_0__.SmoScoreArchive.load(new Uint8Array(yield response.arrayBuffer()));
     }
     const text = yield response.text();
     if (file.endsWith('.xml')) {

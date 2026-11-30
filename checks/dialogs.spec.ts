@@ -73,6 +73,7 @@ const noErrors = (ed: EditorPage, when: string) => {
 for (const check of dialogChecks) {
   test(check.name, async ({ page }) => {
     test.skip(!!check.localOnly && published(), check.localOnly);
+    test.skip(!!check.publishedOnly && !published(), check.publishedOnly);
     test.fail(!!check.knownIssue, check.knownIssue);
     test.fail(!!check.fixedInSource && publishedUpTo205(), `fixed after Smoosic 2.0.5: ${check.fixedInSource}`);
     const ed = await openEditor(page, check.localCopies);
