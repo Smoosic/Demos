@@ -1,7 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import { announceSource, smoosicSource } from './helpers';
 import {
-  openEditor, editorErrors, EditorPage, pressKey, openMenu, clickRibbon, clickLeft, openMarking,
+  openEditor, editorErrors, EditorPage, pressKey, openMenu, openSubmenu, clickRibbon, clickLeft, openMarking,
   dialog, expectOpen, expectClosed, setControl, controlValue, readScore, DialogHandle
 } from './dialogHelpers';
 import { dialogChecks, DialogCheck, Step } from './dialogCatalog';
@@ -24,6 +24,8 @@ const runStep = async (page: Page, check: DialogCheck, step: Step) => {
     await pressKey(page, step.key);
   } else if ('menu' in step) {
     await openMenu(page, step.menu, step.entry);
+  } else if ('submenu' in step) {
+    await openSubmenu(page, step.submenu);
   } else if ('ribbon' in step) {
     await clickRibbon(page, step.ribbon);
   } else if ('left' in step) {
