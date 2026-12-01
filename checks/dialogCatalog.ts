@@ -594,6 +594,20 @@ export const dialogChecks: DialogCheck[] = [
     applies: 'ok'
   },
   {
+    name: 'Score: view (music stave above the tab)',
+    title: 'View Staves',
+    // Show/Hide Staves is shown when there is more than one part
+    prepare: [...tabStave, ...secondPart],
+    open: [{ menu: 'partMenu', entry: 'Show/Hide Staves' }],
+    controls: ['horizontalDisplay', '0-group-checkbox', '0-music-stave-checkbox'],
+    edit: {
+      control: '0-music-stave-checkbox', value: false, expected: true,
+      read: (app) => app.view.score.staves[0].tabStaves[0]?.hideMusicStave ?? false
+    },
+    applies: 'ok',
+    localOnly: guitarTabOnly
+  },
+  {
     name: 'Score: transpose',
     title: 'Transpose Score',
     prepare: oneNote,
