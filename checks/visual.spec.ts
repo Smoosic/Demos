@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { openPage, announceSource, referenceScores } from './helpers';
+import { openPage, announceSource, referenceScores, smoosicSource } from './helpers';
 /**
  * Visual checks: each page of each reference score and of the scripted demos is compared with its
  * approved picture (the baselines in visual.spec.ts-snapshots).  A difference is shown in the report
@@ -31,6 +31,16 @@ for (const score of referenceScores().filter((ss) => ss.pages.length > 0)) {
 }
 for (const demo of ['syncDemo', 'asyncDemo', 'timeSignatureDemo', 'beamGroupsDemo']) {
   test(demo, async ({ page }) => {
+    await comparePages(page, demo, `/test/${demo}.html`);
+  });
+}
+/** demos of features newer than the published Smoosic: compared only against the local Smoosic */
+const localOnlyDemos: Record<string, string> = {
+  guitarTabDemo: 'the guitar tab features are newer than the published Smoosic (issue #64)'
+};
+for (const demo of Object.keys(localOnlyDemos)) {
+  test(demo, async ({ page }) => {
+    test.skip(smoosicSource().source === 'published', localOnlyDemos[demo]);
     await comparePages(page, demo, `/test/${demo}.html`);
   });
 }

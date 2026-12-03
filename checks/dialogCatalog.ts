@@ -13,6 +13,7 @@ import { AppReader } from './dialogHelpers';
 export type Step =
   { key: string } |                 // press a key (Playwright key name, for example 'Shift+ArrowRight')
   { menu: string, entry: string } | // left column menu id and the label of its entry
+  { submenu: string } |             // the label of an entry in the submenu the last menu entry opened
   { ribbon: string } |              // top ribbon button id
   { left: string } |                // left column button that is not a menu
   { ok: string } |                  // click OK in the dialog with this title
@@ -82,6 +83,11 @@ const withDynamic: Step[] = [...oneNote, { menu: 'textMenu', entry: 'Dynamics' }
 /** a second part, so the score is shown as a score and not as one part (some Score menu entries need it) */
 const secondPart: Step[] = [{ menu: 'partMenu', entry: 'Create New Part/Stave' }, { ok: 'Create Part' }];
 
+/** a guitar tab stave under the staff, added with the Guitar Tablature dialog */
+const tabStave: Step[] = [{ menu: 'partMenu', entry: 'Guitar Tablature' }, { ok: 'Guitar Tab Properties' }];
+/** the guitar tab features are newer than the published Smoosic */
+const guitarTabOnly = 'the guitar tab features are newer than the published Smoosic (Smoosic issue #64)';
+
 /** a line marking added from the Lines menu between two notes, then selected and opened */
 const lineMarking = (entry: string): Pick<DialogCheck, 'prepare' | 'open'> => ({
   prepare: [...twoNotes, { menu: 'staffModifierMenu', entry }],
@@ -123,6 +129,33 @@ export const dialogChecks: DialogCheck[] = [
     applies: 'live',
     remove: { present: (app) => app.view.score.staves[0].renderableModifiers.some((m: any) => m.ctor === 'SmoTie') },
     localOnly: 'the tie dialog was rewritten after Smoosic 2.0.5 (feature 044)'
+  },
+  {
+    name: 'Lines: tab tie',
+    title: 'Tab Tie Properties',
+    prepare: [...tabStave, ...twoNotes, { menu: 'staffModifierMenu', entry: 'Tab tie' }, { submenu: 'Hammer-on' }],
+    open: [{ marking: true }],
+    controls: ['kind-select-button', 'text'],
+    edit: {
+      control: 'kind', value: 'Pull-off', expected: 'pullOff',
+      read: (app) => app.view.score.staves[0].renderableModifiers.find((m: any) => m.ctor === 'SmoTabTie')?.kind
+    },
+    applies: 'live',
+    remove: { present: (app) => app.view.score.staves[0].renderableModifiers.some((m: any) => m.ctor === 'SmoTabTie') },
+    localOnly: guitarTabOnly
+  },
+  {
+    name: 'Lines: vibrato',
+    title: 'Vibrato Properties',
+    ...lineMarking('Vibrato'),
+    controls: ['harsh'],
+    edit: {
+      control: 'harsh', value: true, expected: true,
+      read: (app) => app.view.score.staves[0].renderableModifiers.find((m: any) => m.ctor === 'SmoVibrato')?.harsh
+    },
+    applies: 'live',
+    remove: { present: (app) => app.view.score.staves[0].renderableModifiers.some((m: any) => m.ctor === 'SmoVibrato') },
+    localOnly: guitarTabOnly
   },
   {
     name: 'Lines: hairpin',
@@ -561,6 +594,20 @@ export const dialogChecks: DialogCheck[] = [
     applies: 'ok'
   },
   {
+    name: 'Score: view (music stave above the tab)',
+    title: 'View Staves',
+    // Show/Hide Staves is shown when there is more than one part
+    prepare: [...tabStave, ...secondPart],
+    open: [{ menu: 'partMenu', entry: 'Show/Hide Staves' }],
+    controls: ['horizontalDisplay', '0-group-checkbox', '0-music-stave-checkbox'],
+    edit: {
+      control: '0-music-stave-checkbox', value: false, expected: true,
+      read: (app) => app.view.score.staves[0].tabStaves[0]?.hideMusicStave ?? false
+    },
+    applies: 'ok',
+    localOnly: guitarTabOnly
+  },
+  {
     name: 'Score: transpose',
     title: 'Transpose Score',
     prepare: oneNote,
@@ -613,6 +660,44 @@ export const dialogChecks: DialogCheck[] = [
     controls: ['linesInput-text', 'toggleStems'],
     edit: { control: 'linesInput-text', value: '14', expected: 1, read: (app) => app.view.score.staves[0].tabStaves.length },
     applies: 'ok'
+  },
+  {
+    name: 'Parts: tab stave (hide music stave)',
+    title: 'Guitar Tab Properties',
+    open: [{ menu: 'partMenu', entry: 'Guitar Tablature' }],
+    controls: ['linesInput-text', 'toggleStems', 'hideMusicStave'],
+    edit: {
+      control: 'hideMusicStave', value: true, expected: true,
+      read: (app) => app.view.score.staves[0].tabStaves[0]?.hideMusicStave ?? false
+    },
+    applies: 'live',
+    localOnly: guitarTabOnly
+  },
+  {
+    name: 'Notes: fret text',
+    title: 'Fret Text',
+    prepare: [...tabStave, ...oneNote],
+    open: [{ menu: 'noteMenu', entry: 'Fret Text' }],
+    controls: ['text-0'],
+    edit: {
+      control: 'text-0', value: 'x', expected: 'x',
+      read: (app) => app.view.score.staves[0].measures[0].voices[0].notes[0].fretText?.texts[0]?.text ?? ''
+    },
+    applies: 'ok',
+    localOnly: guitarTabOnly
+  },
+  {
+    name: 'Notes: bend',
+    title: 'Bend',
+    prepare: [...tabStave, ...oneNote],
+    open: [{ menu: 'noteMenu', entry: 'Bend' }],
+    controls: ['type-0', 'text-0', 'add'],
+    edit: {
+      control: 'text-0', value: '1/2', expected: '1/2',
+      read: (app) => app.view.score.staves[0].measures[0].voices[0].notes[0].bend?.phrase[0]?.text ?? ''
+    },
+    applies: 'ok',
+    localOnly: guitarTabOnly
   },
   {
     name: 'Parts: new part',

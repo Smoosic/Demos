@@ -15941,6 +15941,127 @@ fileConversionApp.midiKeyPath = '../scores/miditest/keytime.mid';
 
 /***/ },
 
+/***/ "./src/guitarTabDemo.ts"
+/*!******************************!*\
+  !*** ./src/guitarTabDemo.ts ***!
+  \******************************/
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+__webpack_require__.r(__webpack_exports__);
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   guitarTabDemo: () => (/* binding */ guitarTabDemo)
+/* harmony export */ });
+/* harmony import */ var _index__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ../index */ "./index.ts");
+/* harmony import */ var smoosic__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! smoosic */ "./node_modules/smoosic/build/smoosic.js");
+var __awaiter = (undefined && undefined.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
+
+
+/**
+ * Guitar tablature (Smoosic issue #64): a tab stave under four measures that shows each tab feature.
+ * - measure 1: an accent and a 'let ring' annotation on the first note, drawn on the tab too; a hammer-on,
+ *   a pull-off and a slide up; an 'x' instead of the fret number on the lower note of the chord
+ * - measure 2: a slide down, a bend (up 'Full', then down), a tap, and a vibrato
+ * - measures 3 and 4: their own tab stave, with the music stave hidden (faint on screen) and a harsh
+ *   vibrato, which is drawn on the tab stave
+ *
+ * The score is built with calls the published Smoosic already has; the newer objects (tab ties, fret
+ * text, bends, vibrato and the hidden music stave) are added to its saved form, which is then loaded.
+ * So this file compiles against the published Smoosic as well as the local one.
+ */
+class guitarTabDemo {
+    /** a note selector in the score's saved form */
+    static selector(measure, tick) {
+        return { staff: 0, measure, voice: 0, tick, pitches: [] };
+    }
+    static createScore() {
+        const score = smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoScore.getDefaultScore(smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoScore.defaults, null);
+        score.preferences.autoPlay = false;
+        const startPitch = smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoMeasure.defaultPitchForClef['treble'];
+        while (score.staves[0].measures.length < 4) {
+            score.addMeasure(score.staves[0].measures.length);
+        }
+        ['egca', 'gaba', 'cdec', 'egeg'].forEach((letters, ix) => {
+            const measure = score.staves[0].measures[ix];
+            measure.voices = [{ notes: smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoMusic.notesFromLetters(startPitch, 'treble', 'c', 4096, letters) }];
+        });
+        const first = score.staves[0].measures[0].voices[0].notes;
+        // a chord, for the fret text
+        first[2].pitches = [{ letter: 'c', accidental: 'n', octave: 4 }, { letter: 'g', accidental: 'n', octave: 4 }];
+        first[0].setArticulation(new smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoArticulation(Object.assign(Object.assign({}, smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoArticulation.defaults), { articulation: smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoArticulation.articulations.accent })), true);
+        const annotation = smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoLyric.defaults;
+        annotation.text = 'let ring';
+        annotation.parser = smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoLyric.parsers.annotation;
+        first[0].addAnnotation(new smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoLyric(annotation));
+        // two tab staves: measures 1-2, and measures 3-4 (whose music stave is hidden below)
+        [[0, 1], [2, 3]].forEach(([start, end]) => {
+            const params = smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoTabStave.defaults;
+            params.startSelector = { staff: 0, measure: start, voice: 0, tick: 0, pitches: [] };
+            params.endSelector = { staff: 0, measure: end, voice: 0, tick: 0, pitches: [] };
+            params.allMeasures = false;
+            smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoOperation.setTabStave(score, new smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoTabStave(params));
+        });
+        return guitarTabDemo.addTabFeatures(score);
+    }
+    /**
+     * Add the tab ties, fret text, bend, vibrato and hidden music stave to the score's saved form, and load it
+     */
+    static addTabFeatures(score) {
+        var _a;
+        const doc = score.serialize({ skipStaves: false, useDictionary: false, preserveStaffIds: false });
+        const staff = doc.staves[0];
+        const sel = guitarTabDemo.selector;
+        const tie = (from, to, params) => (Object.assign({ ctor: 'SmoTabTie', startSelector: sel(from[0], from[1]), endSelector: sel(to[0], to[1]) }, params));
+        staff.modifiers = ((_a = staff.modifiers) !== null && _a !== void 0 ? _a : []).concat([
+            tie([0, 0], [0, 1], { hammerType: 'Hammeron' }),
+            tie([0, 1], [0, 2], { hammerType: 'Pulloff' }),
+            tie([0, 2], [0, 3], { slideType: 'SlideUp' }),
+            tie([1, 0], [1, 1], { slideType: 'SlideDown' }),
+            tie([1, 2], [1, 3], { hammerType: 'Pulloff', isTap: true }),
+            { ctor: 'SmoVibrato', startSelector: sel(1, 2), endSelector: sel(1, 3) },
+            { ctor: 'SmoVibrato', startSelector: sel(2, 1), endSelector: sel(2, 3), harsh: true }
+        ]);
+        staff.measures[0].voices[0].notes[2].fretText = { ctor: 'SmoFretText', texts: [{ pitchIndex: 0, text: 'x' }] };
+        staff.measures[1].voices[0].notes[1].bend = { ctor: 'SmoBend', phrase: [{ type: 'UP', text: 'Full' }, { type: 'DOWN', text: '' }] };
+        staff.tabStaves[1].hideMusicStave = true;
+        return smoosic__WEBPACK_IMPORTED_MODULE_1__.SmoScore.deserialize(JSON.stringify(doc));
+    }
+    /**
+     * The steps, on a view that shows a score from {@link createScore}.
+     */
+    static steps(view) {
+        return __awaiter(this, void 0, void 0, function* () {
+            yield view.changeScore(guitarTabDemo.createScore());
+            yield view.renderPromise();
+        });
+    }
+    static run() {
+        return __awaiter(this, void 0, void 0, function* () {
+            const app = yield _index__WEBPACK_IMPORTED_MODULE_0__.Smo.SuiApplication.configure({
+                mode: 'library',
+                domContainer: 'outer-container'
+            });
+            const view = app.view;
+            if (!view) {
+                throw new Error('no view');
+            }
+            yield guitarTabDemo.steps(view);
+            return app;
+        });
+    }
+}
+
+
+/***/ },
+
 /***/ "./src/mainApp.ts"
 /*!************************!*\
   !*** ./src/mainApp.ts ***!
@@ -16066,8 +16187,9 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _referenceScore__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(/*! ./referenceScore */ "./src/referenceScore.ts");
 /* harmony import */ var _timeSignatureDemo__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(/*! ./timeSignatureDemo */ "./src/timeSignatureDemo.ts");
 /* harmony import */ var _beamGroupsDemo__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__(/*! ./beamGroupsDemo */ "./src/beamGroupsDemo.ts");
-/* harmony import */ var _checks_logicChecks__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__(/*! ./checks/logicChecks */ "./src/checks/logicChecks.ts");
-/* harmony import */ var _demoStatus__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__(/*! ./demoStatus */ "./src/demoStatus.ts");
+/* harmony import */ var _guitarTabDemo__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__(/*! ./guitarTabDemo */ "./src/guitarTabDemo.ts");
+/* harmony import */ var _checks_logicChecks__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__(/*! ./checks/logicChecks */ "./src/checks/logicChecks.ts");
+/* harmony import */ var _demoStatus__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__(/*! ./demoStatus */ "./src/demoStatus.ts");
 var __awaiter = (undefined && undefined.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
@@ -16077,6 +16199,7 @@ var __awaiter = (undefined && undefined.__awaiter) || function (thisArg, _argume
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+
 
 
 
@@ -16099,7 +16222,7 @@ var __awaiter = (undefined && undefined.__awaiter) || function (thisArg, _argume
  * - runFileConversionDemo: QUnit tests of loading and converting files
  * - asyncLoadFile, asyncLoadXml: load a score from a SMO file or a MusicXML file
  * - referenceScore: draw one of the reference scores in ../scores (reference.html?score=<name>)
- * - timeSignatureDemo, beamGroupsDemo: show recent Smoosic features
+ * - timeSignatureDemo, beamGroupsDemo, guitarTabDemo: show recent Smoosic features
  * - logicChecks: QUnit logic checks of the packaged Smoosic library (logic.html)
  */
 class runner {
@@ -16108,19 +16231,19 @@ class runner {
             // Smo needs to be exported for language strings to be loaded
             // We will find a better way to do this.
             window.Smo = _index__WEBPACK_IMPORTED_MODULE_3__.Smo;
-            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_10__.runDemo)(() => _mainApp__WEBPACK_IMPORTED_MODULE_0__.mainApp.run());
+            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_11__.runDemo)(() => _mainApp__WEBPACK_IMPORTED_MODULE_0__.mainApp.run());
         });
     }
     static asyncDemoMain() {
         return __awaiter(this, void 0, void 0, function* () {
-            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_10__.runDemo)(() => _asyncDemo__WEBPACK_IMPORTED_MODULE_1__.asyncDemo.run());
+            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_11__.runDemo)(() => _asyncDemo__WEBPACK_IMPORTED_MODULE_1__.asyncDemo.run());
         });
     }
     static asyncLoadFile() {
         return __awaiter(this, void 0, void 0, function* () {
             // A copy of https://smoosic.github.io/SmoScores/hymns/Precious Lord.smz
             const path = '../scores/hymns/Precious Lord.smz';
-            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_10__.runDemo)(() => _index__WEBPACK_IMPORTED_MODULE_3__.Smo.SuiApplication.configure({
+            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_11__.runDemo)(() => _index__WEBPACK_IMPORTED_MODULE_3__.Smo.SuiApplication.configure({
                 mode: 'library',
                 domContainer: 'outer-container',
                 remoteScore: path
@@ -16131,7 +16254,7 @@ class runner {
         return __awaiter(this, void 0, void 0, function* () {
             // A copy of https://smoosic.github.io/SmoScores/Beethoven_AnDieFerneGeliebte.xml
             const path = '../scores/Beethoven_AnDieFerneGeliebte.xml';
-            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_10__.runDemo)(() => _index__WEBPACK_IMPORTED_MODULE_3__.Smo.SuiApplication.configure({
+            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_11__.runDemo)(() => _index__WEBPACK_IMPORTED_MODULE_3__.Smo.SuiApplication.configure({
                 mode: 'library',
                 domContainer: 'outer-container',
                 remoteScore: path
@@ -16141,43 +16264,49 @@ class runner {
     static syncDemoMain() {
         return __awaiter(this, void 0, void 0, function* () {
             window.Smo = _index__WEBPACK_IMPORTED_MODULE_3__.Smo; // see above comment
-            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_10__.runDemo)(() => _syncDemo__WEBPACK_IMPORTED_MODULE_2__.syncDemo.run());
+            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_11__.runDemo)(() => _syncDemo__WEBPACK_IMPORTED_MODULE_2__.syncDemo.run());
         });
     }
     static demoMenuDialog() {
         return __awaiter(this, void 0, void 0, function* () {
             window.Smo = _index__WEBPACK_IMPORTED_MODULE_3__.Smo; // see above comment
-            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_10__.runDemo)(() => _customMenuDialog__WEBPACK_IMPORTED_MODULE_4__.customMenuApp.run());
+            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_11__.runDemo)(() => _customMenuDialog__WEBPACK_IMPORTED_MODULE_4__.customMenuApp.run());
         });
     }
     static runFileConversionDemo() {
         return __awaiter(this, void 0, void 0, function* () {
             window.Smo = _index__WEBPACK_IMPORTED_MODULE_3__.Smo; // see above comment
-            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_10__.runDemo)(() => _fileConversionDemo__WEBPACK_IMPORTED_MODULE_5__.fileConversionApp.run(), true);
+            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_11__.runDemo)(() => _fileConversionDemo__WEBPACK_IMPORTED_MODULE_5__.fileConversionApp.run(), true);
         });
     }
     static referenceScore() {
         return __awaiter(this, void 0, void 0, function* () {
             window.Smo = _index__WEBPACK_IMPORTED_MODULE_3__.Smo; // see above comment
-            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_10__.runDemo)(() => _referenceScore__WEBPACK_IMPORTED_MODULE_6__.referenceScore.run());
+            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_11__.runDemo)(() => _referenceScore__WEBPACK_IMPORTED_MODULE_6__.referenceScore.run());
         });
     }
     static timeSignatureDemo() {
         return __awaiter(this, void 0, void 0, function* () {
             window.Smo = _index__WEBPACK_IMPORTED_MODULE_3__.Smo; // see above comment
-            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_10__.runDemo)(() => _timeSignatureDemo__WEBPACK_IMPORTED_MODULE_7__.timeSignatureDemo.run());
+            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_11__.runDemo)(() => _timeSignatureDemo__WEBPACK_IMPORTED_MODULE_7__.timeSignatureDemo.run());
         });
     }
     static beamGroupsDemo() {
         return __awaiter(this, void 0, void 0, function* () {
             window.Smo = _index__WEBPACK_IMPORTED_MODULE_3__.Smo; // see above comment
-            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_10__.runDemo)(() => _beamGroupsDemo__WEBPACK_IMPORTED_MODULE_8__.beamGroupsDemo.run());
+            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_11__.runDemo)(() => _beamGroupsDemo__WEBPACK_IMPORTED_MODULE_8__.beamGroupsDemo.run());
+        });
+    }
+    static guitarTabDemo() {
+        return __awaiter(this, void 0, void 0, function* () {
+            window.Smo = _index__WEBPACK_IMPORTED_MODULE_3__.Smo; // see above comment
+            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_11__.runDemo)(() => _guitarTabDemo__WEBPACK_IMPORTED_MODULE_9__.guitarTabDemo.run());
         });
     }
     static logicChecks() {
         return __awaiter(this, void 0, void 0, function* () {
             window.Smo = _index__WEBPACK_IMPORTED_MODULE_3__.Smo; // see above comment
-            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_10__.runDemo)(() => _checks_logicChecks__WEBPACK_IMPORTED_MODULE_9__.logicChecks.run(), true);
+            yield (0,_demoStatus__WEBPACK_IMPORTED_MODULE_11__.runDemo)(() => _checks_logicChecks__WEBPACK_IMPORTED_MODULE_10__.logicChecks.run(), true);
         });
     }
 }

@@ -88,6 +88,14 @@ export const openMenu = async (page: Page, menuId: string, label: string) => {
   await waitForDraw(page);
 }
 
+/** click an entry of the submenu that a menu entry opened */
+export const openSubmenu = async (page: Page, label: string) => {
+  const entry = page.locator('.msub .mitem-label:visible').filter({ hasText: exact(label) });
+  await expect(entry, `submenu has entry '${label}'`).toHaveCount(1);
+  await entry.click();
+  await waitForDraw(page);
+}
+
 /** click a button of the top ribbon */
 export const clickRibbon = async (page: Page, id: string) => {
   await page.click(`#controls-top-1-${id}-${id}`);

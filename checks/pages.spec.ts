@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { openPage, announceSource, isSoundRequest, describeFailures, sampleLoadingBug } from './helpers';
+import { openPage, announceSource, isSoundRequest, describeFailures, sampleLoadingBug, smoosicSource } from './helpers';
 /**
  * Every demo page loads, runs its steps to the end and draws its score, with no errors and without
  * needing anything from the network except sound samples.
  */
-const pages: { file: string, draws: boolean, qunit?: boolean, application?: boolean }[] = [
+const pages: { file: string, draws: boolean, qunit?: boolean, application?: boolean, localOnly?: string }[] = [
   { file: 'demo.html', draws: true, application: true },
   { file: 'syncDemo.html', draws: true },
   { file: 'asyncDemo.html', draws: true },
@@ -13,11 +13,13 @@ const pages: { file: string, draws: boolean, qunit?: boolean, application?: bool
   { file: 'loadFileDemo.html', draws: true },
   { file: 'loadXml.html', draws: true },
   { file: 'timeSignatureDemo.html', draws: true },
-  { file: 'beamGroupsDemo.html', draws: true }
+  { file: 'beamGroupsDemo.html', draws: true },
+  { file: 'guitarTabDemo.html', draws: true, localOnly: 'the guitar tab features are newer than the published Smoosic (issue #64)' }
 ];
 announceSource();
 for (const pp of pages) {
   test(pp.file, async ({ page }) => {
+    test.skip(!!pp.localOnly && smoosicSource().source === 'published', pp.localOnly);
     test.fail(!!pp.application && sampleLoadingBug(), 'Smoosic 2.0.5: sound font loading failure is uncaught in application mode');
     const result = await openPage(page, `/test/${pp.file}`);
     expect(result.status, result.error ?? '').toBe('done');
