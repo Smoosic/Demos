@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { announceSource, smoosicSource } from './helpers';
 import {
   openEditor, editorErrors, EditorPage, pressKey, openMenu, openSubmenu, clickRibbon, clickLeft, openMarking,
-  dialog, expectOpen, expectClosed, setControl, controlValue, readScore, DialogHandle
+  dialog, expectOpen, expectClosed, setControl, controlValue, readScore, DialogHandle, waitForDraw
 } from './dialogHelpers';
 import { dialogChecks, DialogCheck, Step } from './dialogCatalog';
 /**
@@ -199,4 +199,132 @@ test('every known issue names an entry of issues.md', () => {
   for (const check of dialogChecks.filter((cc) => cc.knownIssue || cc.fixedInSource)) {
     expect(check.knownIssue ?? check.fixedInSource, check.name).toMatch(/^DLG-\d{3}: /);
   }
+});
+
+/**
+ * Grace note mode (Smoosic issue #73), in the full editor: selecting a grace note opens the modeless
+ * grace note dialog, and the keys act on the selected grace notes.  The published Smoosic doesn't have it.
+ */
+test('grace note mode: the keys act on the selected grace notes', async ({ page }) => {
+  test.skip(published(), 'grace note mode is newer than the published Smoosic (Smoosic #73)');
+  const ed = await openEditor(page);
+  const title = 'Grace Notes';
+  const graceState = (app: any) => {
+    const note = app.view.score.staves[0].measures[0].voices[0].notes[0];
+    const sel = app.view.tracker.getSelectedGraceIndices();
+    return {
+      grace: note.graceNotes.map((gg: any) => ({
+        pitches: gg.pitches.map((pp: any) => pp.letter).join(''), ticks: gg.ticks.numerator, beamState: gg.beamState
+      })),
+      selected: sel ? sel.indices : [],
+      noteTicks: note.tickCount,
+      notePitch: note.pitches[0].letter,
+      nextTicks: app.view.score.staves[0].measures[0].voices[0].notes[1].tickCount
+    };
+  };
+  await test.step('Shift+G adds grace notes, selects each one and opens the dialog', async () => {
+    await pressKey(page, 'c');
+    await pressKey(page, 'ArrowLeft');
+    await pressKey(page, 'Shift+G');
+    await expectOpen(page, title);
+    await pressKey(page, 'Shift+G');
+    const st = await readScore(page, graceState);
+    expect(st.grace.length).toBe(2);
+    expect(st.selected).toEqual([1]);
+    const dlg = dialog(page, title);
+    await expect(dlg.close, 'Close button').toBeVisible();
+    await expect(dlg.root.locator('[id$="-next-grace"]'), 'right arrow at the last grace note').toBeDisabled();
+    await expect(dlg.root.locator('[id$="-previous-grace"]'), 'left arrow').toBeEnabled();
+  });
+  await test.step('length keys change only the grace note', async () => {
+    await pressKey(page, ',');
+    await pressKey(page, 'Shift+>');
+    const st = await readScore(page, graceState);
+    expect(st.grace[1].ticks).toBe(1536);
+    expect(st.grace[0].ticks).toBe(2048);
+    expect(st.noteTicks).toBe(4096);
+    expect(st.nextTicks).toBe(4096);
+  });
+  await test.step('pitch letters and intervals act on the grace note', async () => {
+    await pressKey(page, 'e');
+    await pressKey(page, '3');
+    const st = await readScore(page, graceState);
+    expect(st.grace[1].pitches).toBe('eg');
+    expect(st.notePitch).toBe('c');
+  });
+  await test.step('the arrows move between the grace notes and stop at the ends', async () => {
+    await pressKey(page, 'ArrowLeft');
+    expect((await readScore(page, graceState)).selected).toEqual([0]);
+    await pressKey(page, 'ArrowLeft');
+    expect((await readScore(page, graceState)).selected).toEqual([0]);
+    await expect(dialog(page, title).root.locator('[id$="-previous-grace"]')).toBeDisabled();
+    await dialog(page, title).root.locator('[id$="-next-grace"]').click();
+    expect((await readScore(page, graceState)).selected).toEqual([1]);
+    await page.keyboard.press('Shift+ArrowLeft');
+    expect((await readScore(page, graceState)).selected).toEqual([0, 1]);
+  });
+  await test.step('beam and slur keys act on the grace notes', async () => {
+    await pressKey(page, 'ArrowLeft');
+    await pressKey(page, 'x');
+    let st = await readScore(page, graceState);
+    expect(st.grace[0].beamState).toBe(2);
+    await dialog(page, title).root.locator('[id$="-slur-to-note"]').click();
+    const slur = await readScore(page, (app: any) => app.view.score.staves[0].modifiers
+      .filter((mm: any) => mm.ctor === 'SmoSlur').map((mm: any) => [mm.startSelector.pitches, mm.endSelector.pitches]));
+    expect(slur).toEqual([[[0], []]]);
+  });
+  await test.step('+ adds after the selected grace note and x deletes it', async () => {
+    await dialog(page, title).root.locator('[id$="-add-grace"]').click();
+    let st = await readScore(page, graceState);
+    expect(st.grace.length).toBe(3);
+    expect(st.selected).toEqual([1]);
+    await dialog(page, title).root.locator('[id$="-remove-grace"]').click();
+    st = await readScore(page, graceState);
+    expect(st.grace.length).toBe(2);
+  });
+  await test.step('Escape ends grace note mode and selects the note', async () => {
+    await pressKey(page, 'Escape');
+    await expectClosed(page, title);
+    const st = await readScore(page, graceState);
+    expect(st.selected).toEqual([]);
+  });
+  await test.step('clicking a grace note opens grace note mode; clicking a note ends it', async () => {
+    const ids = await readScore(page, (app: any) => {
+      const notes = app.view.score.staves[0].measures[0].voices[0].notes;
+      return { grace: notes[0].graceNotes[1].attrs.id };
+    });
+    // markings, grace notes among them, can be clicked once the full redraw has placed them
+    await waitForDraw(page, true);
+    await page.locator(`[id="vf-${ids.grace}"]`).click();
+    await waitForDraw(page);
+    await expectOpen(page, title);
+    expect((await readScore(page, graceState)).selected).toEqual([1]);
+    // click the third note where it is on the screen
+    const at = await readScore(page, (app: any) => {
+      const box = app.view.score.staves[0].measures[0].voices[0].notes[2].logicalBox;
+      const client = app.view.renderer.pageMap.svgToClient(box);
+      return { x: client.x + client.width / 2, y: client.y + client.height / 2 };
+    });
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.click(at.x, at.y);
+    await waitForDraw(page);
+    await expectClosed(page, title);
+    expect((await readScore(page, graceState)).selected).toEqual([]);
+    await pressKey(page, 'ArrowLeft');
+    await pressKey(page, 'ArrowLeft');
+  });
+  await test.step('Alt+arrow selects a grace note and opens the dialog again', async () => {
+    await pressKey(page, 'Alt+ArrowRight');
+    await expectOpen(page, title);
+    expect((await readScore(page, graceState)).selected).toEqual([0]);
+    await dialog(page, title).close.click();
+    await expectClosed(page, title);
+  });
+  await test.step('undo steps back through the changes', async () => {
+    await pressKey(page, 'Control+z');
+    await pressKey(page, 'Control+z');
+    const st = await readScore(page, graceState);
+    expect(st.grace.length).toBe(2);
+  });
+  expect(editorErrors(ed), 'page and console errors').toEqual([]);
 });
