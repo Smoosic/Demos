@@ -9,6 +9,7 @@ import { referenceScore } from './referenceScore';
 import { timeSignatureDemo } from './timeSignatureDemo';
 import { beamGroupsDemo } from './beamGroupsDemo';
 import { guitarTabDemo } from './guitarTabDemo';
+import { graceNoteDemo } from './graceNoteDemo';
 import { logicChecks } from './checks/logicChecks';
 import { runDemo } from './demoStatus';
 
@@ -23,7 +24,7 @@ import { runDemo } from './demoStatus';
  * - runFileConversionDemo: QUnit tests of loading and converting files
  * - asyncLoadFile, asyncLoadXml: load a score from a SMO file or a MusicXML file
  * - referenceScore: draw one of the reference scores in ../scores (reference.html?score=<name>)
- * - timeSignatureDemo, beamGroupsDemo, guitarTabDemo: show recent Smoosic features
+ * - timeSignatureDemo, beamGroupsDemo, guitarTabDemo, graceNoteDemo: show recent Smoosic features
  * - logicChecks: QUnit logic checks of the packaged Smoosic library (logic.html)
  */
 export class runner {
@@ -81,6 +82,10 @@ export class runner {
   static async guitarTabDemo() {
     (window as any).Smo = Smo; // see above comment
     await runDemo(() => guitarTabDemo.run());
+  }
+  static async graceNoteDemo() {
+    (window as any).Smo = Smo; // see above comment
+    await runDemo(() => graceNoteDemo.run());
   }
   static async logicChecks() {
     (window as any).Smo = Smo; // see above comment

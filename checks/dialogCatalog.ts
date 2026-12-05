@@ -487,7 +487,25 @@ export const dialogChecks: DialogCheck[] = [
       control: 'button=Add Grace Note', value: true, expected: 1,
       read: (app) => app.view.score.staves[0].measures[0].voices[0].notes[0].getGraceNotes().length
     },
-    applies: 'live'
+    applies: 'live',
+    publishedOnly: 'the grace note dialog became grace note mode after Smoosic 2.0.6 (Smoosic #73); see the next check'
+  },
+  {
+    // grace note mode (Smoosic #73): the dialog leaves the keys with the score, and offers only Close.
+    // Opened on a note without grace notes, it adds one, so + makes two.
+    // dialogs.spec.ts also checks the mode itself: keys, arrows, clicks and Escape.
+    name: 'Notes: grace notes (grace note mode)',
+    title: 'Grace Notes',
+    prepare: oneNote,
+    open: [{ menu: 'noteMenu', entry: 'Grace Notes' }],
+    controls: ['previous-grace', 'next-grace', 'add-grace', 'remove-grace', 'slur-to-note', 'slash-grace'],
+    edit: {
+      control: 'add-grace', value: true, expected: 2,
+      read: (app) => app.view.score.staves[0].measures[0].voices[0].notes[0].getGraceNotes().length
+    },
+    applies: 'live',
+    closeOnly: true,
+    localOnly: 'the grace note dialog became grace note mode after Smoosic 2.0.6 (Smoosic #73)'
   },
   {
     name: 'Notes: custom tuplet',
