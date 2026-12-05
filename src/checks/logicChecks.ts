@@ -1,10 +1,12 @@
 import { Smo } from '../../index';
+import * as smoosicLibrary from 'smoosic';
 import { SuiApplication, SmoScore, SmoToXml, XmlToSmo, SmoToMidi, MidiToSmo, parseMidi, SuiScoreViewOperations } from 'smoosic';
 import { finishQUnit } from '../demoStatus';
 import { loadManifest, loadScoreFile, ScoreManifest, ReferenceScore } from '../scoreFiles';
 import { scoreShape, pitchSequence, measureTicks, timeSignatureText } from './shape';
 import { timeSignatureDemo } from '../timeSignatureDemo';
 import { beamGroupsDemo } from '../beamGroupsDemo';
+import { ornamentFingeringDemo } from '../ornamentFingeringDemo';
 
 /**
  * Logic checks of the packaged Smoosic library (logic.html).  Everything here goes through the names
@@ -183,6 +185,28 @@ export class logicChecks {
         return prefs ? prefs.groups : [];
       });
       assert.deepEqual(groups, beamGroupsDemo.groups, 'each measure has its beam groups');
+    });
+    // The notes the player and MIDI export play for the ornament demo's first measure (Smoosic #1).
+    // The published Smoosic 2.0.5 doesn't export PopulateAudioData or play ornament accidentals, so
+    // this runs against the local Smoosic only.
+    const populate = (smoosicLibrary as any).PopulateAudioData;
+    const playbackTest = typeof populate === 'function' ? QUnit.test : QUnit.test.skip;
+    playbackTest('ornament playback', (assert) => {
+      const score = ornamentFingeringDemo.createScore();
+      const roadmap = new (smoosicLibrary as any).ScoreRoadMapBuilder(score);
+      roadmap.populate(0);
+      populate(score, roadmap);
+      const notes = score.staves[0].measures[0].voices[0].notes;
+      const played = (tick: number): string[] => notes[tick].audioData.playedNotes.map((pn: any) =>
+        pn.pitches.map((p: any) => `${p.letter}${p.accidental === 'n' ? '' : p.accidental}`).join('+'));
+      const trill = played(0);
+      assert.ok(trill.length > 2 && trill.every((name, ix) => name === (ix % 2 === 0 ? 'c' : 'd#')),
+        `the trill with a sharp above alternates C and D#: ${trill.join(' ')}`);
+      assert.deepEqual(played(1), ['eb', 'd', 'c#', 'd'], 'the turn plays its flat above and sharp below');
+      assert.deepEqual(played(2), ['e', 'f', 'e', 'd', 'e'], 'the delayed turn comes after the main note');
+      assert.deepEqual(played(3), ['f', 'g', 'f'], 'the mordent plays main, upper, main');
+      const lengths = notes.map((note: any) => note.audioData.playedNotes.reduce((sum: number, pn: any) => sum + pn.duration, 0));
+      assert.deepEqual(lengths.map((n: number) => Math.round(n)), [4096, 4096, 4096, 4096], 'each ornament fits in its quarter note');
     });
   }
 }
