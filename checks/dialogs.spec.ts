@@ -35,6 +35,9 @@ const runStep = async (page: Page, check: DialogCheck, step: Step) => {
   } else if ('ok' in step) {
     await dialog(page, step.ok).ok.click();
     await expectClosed(page, step.ok);
+  } else if ('click' in step) {
+    await dialog(page, step.in).control(step.click).click();
+    await waitForDraw(page);
   }
 }
 

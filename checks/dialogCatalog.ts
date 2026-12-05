@@ -17,6 +17,7 @@ export type Step =
   { ribbon: string } |              // top ribbon button id
   { left: string } |                // left column button that is not a menu
   { ok: string } |                  // click OK in the dialog with this title
+  { click: string, in: string } |   // click the control whose id ends with `click` in the dialog titled `in`
   { marking: true };                // select the marking with Alt+Right and open its dialog with Enter
 
 export interface DialogCheck {
@@ -451,6 +452,34 @@ export const dialogChecks: DialogCheck[] = [
     },
     applies: 'live',
     fixedInSource: "DLG-001: the title showed quote marks ('Ornaments')"
+  },
+  {
+    name: 'Notes: ornaments (trill, mordent and turn options)',
+    title: 'Ornaments',
+    prepare: [...oneNote, { menu: 'noteMenu', entry: 'Ornaments' }, { click: 'shape-buttons-trill', in: 'Ornaments' },
+      { ok: 'Ornaments' }],
+    open: [{ menu: 'noteMenu', entry: 'Ornaments' }],
+    controls: ['accidental-above-select-button', 'accidental-below-select-button', 'delayed'],
+    edit: {
+      control: 'accidental-above', value: 'Sharp', expected: '#',
+      read: (app) => app.view.score.staves[0].measures[0].voices[0].notes[0].ornaments[0]?.accidentalAbove ?? ''
+    },
+    applies: 'live',
+    localOnly: 'ornament accidentals are newer than the published Smoosic (issue #79)'
+  },
+  {
+    name: 'Notes: fingering',
+    title: 'Fingering',
+    prepare: oneNote,
+    open: [{ menu: 'noteMenu', entry: 'Fingering' }],
+    controls: ['label-0', 'finger-0-select-button', 'finger-position-0-select-button', 'string-0-select-button',
+      'string-position-0-select-button'],
+    edit: {
+      control: 'finger-0', value: '2', expected: '2',
+      read: (app) => app.view.score.staves[0].measures[0].voices[0].notes[0].fingering?.entries[0]?.finger ?? ''
+    },
+    applies: 'ok',
+    localOnly: 'finger and string numbers are newer than the published Smoosic (issue #15)'
   },
   {
     name: 'Notes: microtones',

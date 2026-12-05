@@ -37,7 +37,8 @@ for (const demo of ['syncDemo', 'asyncDemo', 'timeSignatureDemo', 'beamGroupsDem
 /** demos of features newer than the published Smoosic: compared only against the local Smoosic */
 const localOnlyDemos: Record<string, string> = {
   guitarTabDemo: 'the guitar tab features are newer than the published Smoosic (issue #64)',
-  graceNoteDemo: 'editable grace notes are newer than the published Smoosic (issue #73)'
+  graceNoteDemo: 'editable grace notes are newer than the published Smoosic (issue #73)',
+  ornamentFingeringDemo: 'ornament accidentals and fingering are newer than the published Smoosic (issues #79, #15)'
 };
 for (const demo of Object.keys(localOnlyDemos)) {
   test(demo, async ({ page }) => {
