@@ -15,7 +15,8 @@ const pages: { file: string, draws: boolean, qunit?: boolean, application?: bool
   { file: 'timeSignatureDemo.html', draws: true },
   { file: 'beamGroupsDemo.html', draws: true },
   { file: 'guitarTabDemo.html', draws: true, localOnly: 'the guitar tab features are newer than the published Smoosic (issue #64)' },
-  { file: 'graceNoteDemo.html', draws: true, localOnly: 'editable grace notes are newer than the published Smoosic (issue #73)' }
+  { file: 'graceNoteDemo.html', draws: true, localOnly: 'editable grace notes are newer than the published Smoosic (issue #73)' },
+  { file: 'ornamentFingeringDemo.html', draws: true, localOnly: 'ornament accidentals and fingering are newer than the published Smoosic (issues #79, #15)' }
 ];
 announceSource();
 for (const pp of pages) {
