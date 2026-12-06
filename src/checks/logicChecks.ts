@@ -29,6 +29,7 @@ export class logicChecks {
     logicChecks.roundTripChecks(manifest);
     logicChecks.editChecks(view);
     logicChecks.featureDemoChecks(view);
+    logicChecks.midiVoiceChecks();
     finishQUnit(QUnit);
     QUnit.start();
     return app;
@@ -41,6 +42,65 @@ export class logicChecks {
     const source = (window as any).smoDemo?.smoosic ?? {};
     const version: string = source.version ?? '';
     return typeof XSLTProcessor === 'undefined' && source.source === 'published' && /^([01]\.|2\.0\.[0-5]$)/.test(version);
+  }
+  /**
+   * True if the Smoosic is the published 2.0.5 or earlier, which imports a MIDI track as one voice.
+   */
+  static publishedThrough205(): boolean {
+    const source = (window as any).smoDemo?.smoosic ?? {};
+    const version: string = source.version ?? '';
+    return source.source === 'published' && /^([01]\.|2\.0\.[0-5]$)/.test(version);
+  }
+  /**
+   * A one-track MIDI file (format 1, with a 4/4 conductor track) from notes given in MIDI ticks,
+   * 480 to a quarter note.
+   */
+  static midiFile(notes: { start: number, dur: number, pitch: number }[]): Uint8Array {
+    const vlq = (n: number): number[] => {
+      const bytes = [n & 0x7f];
+      n >>= 7;
+      while (n > 0) {
+        bytes.unshift((n & 0x7f) | 0x80);
+        n >>= 7;
+      }
+      return bytes;
+    };
+    const chunk = (id: string, data: number[]): number[] => [...id.split('').map((c) => c.charCodeAt(0)),
+      (data.length >> 24) & 255, (data.length >> 16) & 255, (data.length >> 8) & 255, data.length & 255, ...data];
+    const events: { t: number, on: boolean, pitch: number }[] = [];
+    notes.forEach((n) => {
+      events.push({ t: n.start, on: true, pitch: n.pitch });
+      events.push({ t: n.start + n.dur, on: false, pitch: n.pitch });
+    });
+    events.sort((a, b) => a.t - b.t || (a.on === b.on ? 0 : a.on ? 1 : -1));
+    const track: number[] = [];
+    let last = 0;
+    events.forEach((e) => {
+      track.push(...vlq(e.t - last), e.on ? 0x90 : 0x80, e.pitch, e.on ? 80 : 0);
+      last = e.t;
+    });
+    track.push(0, 0xff, 0x2f, 0);
+    const conductor = [0, 0xff, 0x58, 4, 4, 2, 24, 8, 0, 0xff, 0x2f, 0];
+    return new Uint8Array([...chunk('MThd', [0, 1, 0, 2, 1, 0xe0]), ...chunk('MTrk', conductor), ...chunk('MTrk', track)]);
+  }
+  /**
+   * MIDI import puts notes that overlap in one track in separate voices (Smoosic #4).  The published
+   * Smoosic 2.0.5 imports a track as one voice, so this runs against the local Smoosic only.
+   */
+  static midiVoiceChecks() {
+    QUnit.module('midi import');
+    const voiceTest = logicChecks.publishedThrough205() ? QUnit.test.skip : QUnit.test;
+    voiceTest('a note held under moving notes is a second voice', (assert) => {
+      const q = 480;
+      // C4 held for a whole note under the quarter notes E5 F5 G5 A5
+      const bytes = logicChecks.midiFile([{ start: 0, dur: 4 * q, pitch: 60 },
+        { start: 0, dur: q, pitch: 76 }, { start: q, dur: q, pitch: 77 }, { start: 2 * q, dur: q, pitch: 79 }, { start: 3 * q, dur: q, pitch: 81 }]);
+      const score = new MidiToSmo(parseMidi(bytes), 1024).convert();
+      const voices = score.staves[0].measures[0].voices.map((voice) => voice.notes.map((note) =>
+        note.pitches.map((p) => `${p.letter}${p.octave}`).join('+') + '/' + note.tickCount).join(' '));
+      assert.equal(score.staves.length, 1, 'one staff');
+      assert.deepEqual(voices, ['e5/4096 f5/4096 g5/4096 a5/4096', 'c4/16384'], 'the quarter notes in voice 1, the held note in voice 2');
+    });
   }
   /**
    * The reference scores cover what the spec asks for (FR-017, SC-006) and all of them load.
