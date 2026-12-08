@@ -1,6 +1,7 @@
 import { Smo } from '../../index';
 import * as smoosicLibrary from 'smoosic';
-import { SuiApplication, SmoScore, SmoToXml, XmlToSmo, SmoToMidi, MidiToSmo, parseMidi, SuiScoreViewOperations } from 'smoosic';
+import { SuiApplication, SmoScore, SmoToXml, XmlToSmo, SmoToMidi, MidiToSmo, parseMidi, SuiScoreViewOperations,
+  SmoMeasureFormat } from 'smoosic';
 import { finishQUnit } from '../demoStatus';
 import { loadManifest, loadScoreFile, ScoreManifest, ReferenceScore } from '../scoreFiles';
 import { scoreShape, pitchSequence, measureTicks, timeSignatureText } from './shape';
@@ -223,6 +224,32 @@ export class logicChecks {
       await view.undo();
       await view.renderPromise();
       assert.deepEqual(scoreShape(view.score), before, 'undo removes it');
+    });
+    // Smoosic #10: the published Smoosic 2.0.5 and earlier lose the padding, so this runs against the
+    // local Smoosic only.
+    const paddingTest = logicChecks.publishedThrough205() ? QUnit.test.skip : QUnit.test;
+    paddingTest('left padding is kept through undo and paste', async (assert) => {
+      await fresh();
+      const padding = () => [view.score.staves[0].measures[0].format.padLeft,
+        view.storeScore.staves[0].measures[0].format.padLeft];
+      await view.setMeasureFormat(new SmoMeasureFormat({ ...SmoMeasureFormat.defaults, padLeft: 40 }));
+      await view.renderPromise();
+      assert.deepEqual(padding(), [40, 40], 'padding set');
+      await view.transposeSelections(1);
+      await view.undo();
+      await view.renderPromise();
+      assert.deepEqual(padding(), [40, 40], 'undo of another change keeps the padding');
+      await view.copy();
+      await view.paste();
+      await view.renderPromise();
+      assert.deepEqual(padding(), [40, 40], 'paste keeps the padding');
+      await view.undo();
+      await view.renderPromise();
+      assert.deepEqual(padding(), [40, 40], 'undo of the paste keeps the padding');
+      await view.undo();
+      await view.renderPromise();
+      assert.deepEqual(padding(), [0, 0], 'undo of the padding removes it');
+      assert.equal(view.storeScore.formattingManager?.measureFormats[0]?.padLeft ?? 0, 0, 'and the saved format has none');
     });
   }
   /**
