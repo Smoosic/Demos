@@ -1,7 +1,7 @@
 import { Smo } from '../../index';
 import * as smoosicLibrary from 'smoosic';
 import { SuiApplication, SmoScore, SmoToXml, XmlToSmo, SmoToMidi, MidiToSmo, parseMidi, SuiScoreViewOperations,
-  SmoMeasureFormat } from 'smoosic';
+  SmoMeasureFormat, SmoInstrument } from 'smoosic';
 import { finishQUnit } from '../demoStatus';
 import { loadManifest, loadScoreFile, ScoreManifest, ReferenceScore } from '../scoreFiles';
 import { scoreShape, pitchSequence, measureTicks, timeSignatureText } from './shape';
@@ -31,6 +31,7 @@ export class logicChecks {
     logicChecks.editChecks(view);
     logicChecks.featureDemoChecks(view);
     logicChecks.midiVoiceChecks();
+    logicChecks.enharmonicKeyChecks(view);
     finishQUnit(QUnit);
     QUnit.start();
     return app;
@@ -250,6 +251,56 @@ export class logicChecks {
       await view.renderPromise();
       assert.deepEqual(padding(), [0, 0], 'undo of the padding removes it');
       assert.equal(view.storeScore.formattingManager?.measureFormats[0]?.padLeft ?? 0, 0, 'and the saved format has none');
+    });
+  }
+  /**
+   * A transposed part key in C#/Db takes the instrument's enharmonic key choice, through the view, undo and
+   * MusicXML (Smoosic #87).  The published Smoosic 2.0.5 and earlier have no such choice, so these run
+   * against the local Smoosic only.
+   */
+  static enharmonicKeyChecks(view: SuiScoreViewOperations) {
+    const enharmonicTest = logicChecks.publishedThrough205() ? QUnit.test.skip : QUnit.test;
+    QUnit.module('enharmonic key');
+    const key = () => view.score.staves[0].measures[0].keySignature.toLowerCase();
+    const clarinet = (enharmonicKey: boolean) => new SmoInstrument({ ...SmoInstrument.defaults, instrument: 'clarinet',
+      instrumentName: 'Clarinet', family: 'woodwind', keyOffset: 2, enharmonicKey } as any);
+    enharmonicTest('a Bb part in concert B reads in C#, or Db with the setting', async (assert) => {
+      const score = SmoScore.getDefaultScore(SmoScore.defaults, null);
+      score.preferences.autoPlay = false;
+      await view.changeScore(score);
+      await view.renderPromise();
+      await view.addKeySignature('b');
+      await view.changeInstrument(clarinet(false), view.tracker.selections);
+      await view.renderPromise();
+      assert.equal(key(), 'c#', 'C# by default');
+      await view.changeInstrument(clarinet(true), view.tracker.selections);
+      await view.renderPromise();
+      assert.equal(key(), 'db', 'Db with the setting');
+      assert.equal(view.storeScore.staves[0].measures[0].keySignature.toLowerCase(), 'db', 'in the stored score too');
+      await view.undo();
+      await view.renderPromise();
+      assert.equal(key(), 'c#', 'undo goes back to C#');
+      assert.equal((view.score.staves[0].getStaffInstrument(0) as any).enharmonicKey ?? false, false, 'and to the setting off');
+    });
+    enharmonicTest('MusicXML keeps the key a transposed part is written in', (assert) => {
+      const xml = (fifths: number) => `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Clarinet</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions><key><fifths>${fifths}</fifths></key>
+<time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef>
+<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose></attributes>
+<note><pitch><step>D</step><alter>-1</alter><octave>5</octave></pitch><duration>4</duration><type>whole</type></note>
+</measure></part></score-partwise>`;
+      const load = (text: string) => XmlToSmo.convert(new DOMParser().parseFromString(text, 'text/xml'));
+      const flat = load(xml(-5));
+      assert.equal(flat.staves[0].measures[0].keySignature.toLowerCase(), 'db', 'a part written in Db imports in Db');
+      assert.equal((flat.staves[0].getStaffInstrument(0) as any).enharmonicKey, true, 'with the setting on');
+      const sharp = load(xml(7));
+      assert.equal(sharp.staves[0].measures[0].keySignature.toLowerCase(), 'c#', 'a part written in C# imports in C#');
+      assert.equal((sharp.staves[0].getStaffInstrument(0) as any).enharmonicKey, false, 'with the setting off');
+      const exported = new XMLSerializer().serializeToString(SmoToXml.convert(flat));
+      assert.ok(/<fifths>-5<\/fifths>/.test(exported), 'the Db part exports with 5 flats');
+      const again = load(exported);
+      assert.equal(again.staves[0].measures[0].keySignature.toLowerCase(), 'db', 'and imports again in Db');
     });
   }
   /**

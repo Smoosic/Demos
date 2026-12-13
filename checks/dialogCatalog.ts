@@ -688,6 +688,18 @@ export const dialogChecks: DialogCheck[] = [
     applies: 'ok'
   },
   {
+    name: 'Parts: instrument (enharmonic key)',
+    title: 'Instrument Properties',
+    open: [{ menu: 'partMenu', entry: 'Instrument Properties' }],
+    controls: ['instrument-select-select-button', 'keyOffset-text', 'enharmonic-key'],
+    edit: {
+      control: 'enharmonic-key', value: true, expected: true,
+      read: (app) => (app.view.score.staves[0].measureInstrumentMap[0] as any).enharmonicKey ?? false
+    },
+    applies: 'ok',
+    localOnly: 'the enharmonic key setting is newer than the published Smoosic (issue #87)'
+  },
+  {
     name: 'Parts: staff groups',
     title: 'Staff Groups',
     prepare: secondPart,
