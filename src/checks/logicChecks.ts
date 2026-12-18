@@ -403,6 +403,10 @@ export class logicChecks {
           // slurs, ties, hairpins and other staff modifiers
           staff.modifiers.forEach((mod: any) => {
             if (!usable(mod.logicalBox)) {
+              // a marking that was drawn needs a box to be selected (VexFlow 5 gives a tie an empty one)
+              if (mod.element) {
+                problems.push(`${mod.ctor} ${mod.attrs.id} was drawn but has no box`);
+              }
               return;
             }
             checked += 1;
