@@ -35,6 +35,7 @@ export class logicChecks {
     logicChecks.midiVoiceChecks();
     logicChecks.enharmonicKeyChecks(view);
     logicChecks.selectionChecks(view, manifest);
+    logicChecks.vexExportChecks(view, manifest);
     finishQUnit(QUnit);
     QUnit.start();
     return app;
@@ -416,6 +417,43 @@ export class logicChecks {
         assert.deepEqual(lib.getBoxFallbacks(), [], 'no box was measured from the SVG');
       });
     }));
+  }
+  /**
+   * The VexFlow code Smoosic exports runs with the VexFlow Smoosic is built on (Smoosic/Smoosic#91):
+   * a score with tuplets, chord symbols, ornaments, lyrics and stems both ways is exported and the code
+   * runs without errors and draws notes.  The published Smoosic 2.0.5 exports VexFlow 4 code, so this
+   * runs against the local Smoosic only.
+   */
+  static vexExportChecks(view: SuiScoreViewOperations, manifest: ScoreManifest) {
+    const lib = smoosicLibrary as any;
+    const run = typeof lib.getBoxFallbacks === 'function' && lib.SmoToVex ? QUnit.test : QUnit.test.skip;
+    QUnit.module('VexFlow code export');
+    run('exported code for solovey runs with VexFlow 5', async (assert) => {
+      const entry = manifest.scores.find((ss) => ss.name === 'solovey');
+      assert.ok(entry, 'the solovey reference score');
+      await view.changeScore(await loadScoreFile(entry!.file));
+      await view.renderPromise();
+      const divId = 'vex-export-check';
+      let div = document.getElementById(divId);
+      if (!div) {
+        div = document.createElement('div');
+        div.id = divId;
+        document.body.appendChild(div);
+      }
+      div.innerHTML = '';
+      const code: string = lib.SmoToVex.convert(view.score, { div: divId, page: 0 });
+      assert.ok(/const VF = VexFlow;/.test(code), 'the code uses the VexFlow 5 global');
+      assert.notOk(/first_note|stem_direction|num_notes|setMusicFont|Vex\.Flow/.test(code), 'no VexFlow 4 names');
+      let error = '';
+      try {
+        new Function('VexFlow', `${code}\nmain();`)(lib.VexFlow);
+      } catch (e: any) {
+        error = String(e?.message ?? e);
+      }
+      assert.equal(error, '', 'the code runs');
+      assert.ok(div.querySelectorAll('.vf-stavenote').length > 10, 'it draws notes');
+      div.remove();
+    });
   }
   /**
    * The feature demos end with the score they promise.
