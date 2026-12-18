@@ -26,6 +26,7 @@
     "check:logic": "playwright test checks/logic.spec.ts",
     "check:dialogs": "playwright test checks/dialogs.spec.ts",
     "check:visual": "playwright test checks/visual.spec.ts",
+    "check:library": "playwright test checks/library.spec.ts",
     "check:approve": "playwright test checks/visual.spec.ts --update-snapshots",
     "check:report": "playwright show-report checks/report",
     "check": "npm run build && npm run typecheck && npm run check:pages && npm run check:logic && npm run check:dialogs && npm run check:visual",

@@ -25,6 +25,10 @@ const releaseRoot = local
   : path.join(__dirname, 'node_modules', 'smoosic', 'release');
 app.use('/smoosic-release', express.static(releaseRoot));
 app.use('/vendor', express.static(path.join(__dirname, 'node_modules', 'jquery', 'dist')));
+// The SmoScores checkout next to this one, for the library check (checks/library.spec.ts), local only
+if (local) {
+  app.use('/smoscores', express.static(path.join(__dirname, '..', 'SmoScores')));
+}
 app.use(express.static(fileRoot));
 
 app.listen(port, () => {
