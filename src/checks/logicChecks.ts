@@ -349,6 +349,25 @@ export class logicChecks {
         let checked = 0;
         view.score.staves.forEach((staff) => {
           staff.measures.forEach((measure) => {
+            // the measure's box is inside its SVG group, which with music drawn as font text is taller
+            // than the ink (the playback cursor and measure selection use this box)
+            const measureBox = measure.svg.logicalBox;
+            const group = document.getElementById(measure.id) as any;
+            const measurePage = usable(measureBox) ? pageMap.getRenderer(measureBox) : null;
+            if (group && measurePage) {
+              const svgBox = group.getBBox();
+              const x = svgBox.x + measurePage.box.x;
+              const y = svgBox.y + measurePage.box.y;
+              if (measureBox.x < x - staffSpace || measureBox.y < y - staffSpace
+                || measureBox.x + measureBox.width > x + svgBox.width + staffSpace
+                || measureBox.y + measureBox.height > y + svgBox.height + staffSpace) {
+                problems.push(`staff ${staff.staffId} measure ${measure.measureNumber.measureIndex}: box `
+                  + `${Math.round(measureBox.y)}-${Math.round(measureBox.y + measureBox.height)} is outside the SVG's `
+                  + `${Math.round(y)}-${Math.round(y + svgBox.height)}`);
+              }
+            } else if (group) {
+              problems.push(`staff ${staff.staffId} measure ${measure.measureNumber.measureIndex}: no box`);
+            }
             measure.voices.forEach((voice, voiceIx) => {
               voice.notes.forEach((note: any, tick: number) => {
                 const where = `staff ${staff.staffId} measure ${measure.measureNumber.measureIndex} voice ${voiceIx} tick ${tick}`;
