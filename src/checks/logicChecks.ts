@@ -8,6 +8,8 @@ import { scoreShape, pitchSequence, measureTicks, timeSignatureText } from './sh
 import { timeSignatureDemo } from '../timeSignatureDemo';
 import { beamGroupsDemo } from '../beamGroupsDemo';
 import { ornamentFingeringDemo } from '../ornamentFingeringDemo';
+import { graceNoteDemo } from '../graceNoteDemo';
+import { guitarTabDemo } from '../guitarTabDemo';
 
 /**
  * Logic checks of the packaged Smoosic library (logic.html).  Everything here goes through the names
@@ -32,6 +34,7 @@ export class logicChecks {
     logicChecks.featureDemoChecks(view);
     logicChecks.midiVoiceChecks();
     logicChecks.enharmonicKeyChecks(view);
+    logicChecks.selectionChecks(view, manifest);
     finishQUnit(QUnit);
     QUnit.start();
     return app;
@@ -302,6 +305,117 @@ export class logicChecks {
       const again = load(exported);
       assert.equal(again.staves[0].measures[0].keySignature.toLowerCase(), 'db', 'and imports again in Db');
     });
+  }
+  /**
+   * Selection in each music font (Smoosic/Smoosic#91 and #58).  VexFlow 5 draws music as font text, so
+   * Smoosic takes element boxes from VexFlow's geometry rather than the SVG.  For each font, in scores
+   * with slurs, hairpins, ornaments, lyrics, chord symbols, grace notes and tab:
+   * - every note, grace note, lyric, chord symbol and staff modifier has a box, and what is found at the
+   *   middle of its box is that element;
+   * - a note's box holds its noteheads, and for a note with no text or grace notes, its left and right
+   *   edges are within a staff space of the SVG's (text widths measure correctly, only heights don't);
+   * - no box had to be measured from the SVG.
+   * The published Smoosic 2.0.5 measures the SVG, so this runs against the local Smoosic only.
+   */
+  static selectionChecks(view: SuiScoreViewOperations, manifest: ScoreManifest) {
+    const lib = smoosicLibrary as any;
+    const run = typeof lib.getBoxFallbacks === 'function' ? QUnit.test : QUnit.test.skip;
+    QUnit.module('selection in each music font');
+    const fromManifest = (name: string) => async () => {
+      const entry = manifest.scores.find((ss) => ss.name === name);
+      if (!entry) {
+        throw new Error(`no reference score ${name}`);
+      }
+      return loadScoreFile(entry.file);
+    };
+    const scores: { name: string, load: () => Promise<SmoScore> }[] = [
+      { name: 'bach-invention', load: fromManifest('bach-invention') },
+      { name: 'precious-lord', load: fromManifest('precious-lord') },
+      { name: 'grace notes', load: async () => graceNoteDemo.createScore() },
+      { name: 'guitar tab', load: async () => guitarTabDemo.createScore() }
+    ];
+    const staffSpace = 10;
+    const middle = (box: any) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2, width: 1, height: 1 });
+    const usable = (box: any) => box && [box.x, box.y, box.width, box.height].every((v: number) => Number.isFinite(v))
+      && box.width > 0 && box.height > 0;
+    ['Bravura', 'Gonville', 'Petaluma', 'Leland'].forEach((font) => scores.forEach((entry) => {
+      run(`${entry.name} in ${font}`, async (assert) => {
+        await view.changeScore(await entry.load());
+        await view.setEngravingFontFamily(font as any);
+        await view.renderPromise();
+        const pageMap = (view as any).renderer.pageMap;
+        const problems: string[] = [];
+        let checked = 0;
+        view.score.staves.forEach((staff) => {
+          staff.measures.forEach((measure) => {
+            measure.voices.forEach((voice, voiceIx) => {
+              voice.notes.forEach((note: any, tick: number) => {
+                const where = `staff ${staff.staffId} measure ${measure.measureNumber.measureIndex} voice ${voiceIx} tick ${tick}`;
+                const box = note.logicalBox;
+                if (!usable(box)) {
+                  problems.push(`${where}: no box`);
+                  return;
+                }
+                checked += 1;
+                const found = pageMap.findArtifact(middle(box)).selections.some((sel: any) =>
+                  sel.selector.staff === staff.staffId && sel.selector.measure === measure.measureNumber.measureIndex
+                  && sel.selector.voice === voiceIx && sel.selector.tick === tick);
+                if (!found) {
+                  problems.push(`${where}: the middle of its box finds something else`);
+                }
+                // the noteheads are in the box
+                const vexNote = note.vexNote;
+                const page = pageMap.getRenderer(box);
+                if (vexNote && page && typeof vexNote.getYs === 'function' && !note.isRest()) {
+                  const outside = vexNote.getYs().filter((yy: number) => yy + page.box.y < box.y - 1 || yy + page.box.y > box.y + box.height + 1);
+                  if (outside.length) {
+                    problems.push(`${where}: noteheads outside its box`);
+                  }
+                }
+                // with nothing beside it, the box is as wide as the SVG says
+                const svgEl = note.renderId ? document.getElementById(note.renderId) as any : null;
+                if (svgEl && page && note.textModifiers.length === 0 && note.graceNotes.length === 0) {
+                  const svgBox = svgEl.getBBox();
+                  const left = svgBox.x + page.box.x;
+                  const right = left + svgBox.width;
+                  if (Math.abs(left - box.x) > staffSpace || Math.abs(right - (box.x + box.width)) > staffSpace) {
+                    problems.push(`${where}: box ${Math.round(box.x)}-${Math.round(box.x + box.width)}, SVG ${Math.round(left)}-${Math.round(right)}`);
+                  }
+                }
+                // grace notes, lyrics and chord symbols are found at the middle of their boxes
+                [...note.graceNotes, ...note.textModifiers].forEach((mod: any) => {
+                  if (!usable(mod.logicalBox)) {
+                    if (mod.ctor === 'SmoGraceNote' || (mod.getText && mod.getText().length)) {
+                      problems.push(`${where}: ${mod.ctor} has no box`);
+                    }
+                    return;
+                  }
+                  checked += 1;
+                  const tabs = pageMap.findModifierTabs(middle(mod.logicalBox));
+                  if (!tabs.some((tab: any) => tab.modifier.attrs.id === mod.attrs.id)) {
+                    problems.push(`${where}: ${mod.ctor} not found at the middle of its box`);
+                  }
+                });
+              });
+            });
+          });
+          // slurs, ties, hairpins and other staff modifiers
+          staff.modifiers.forEach((mod: any) => {
+            if (!usable(mod.logicalBox)) {
+              return;
+            }
+            checked += 1;
+            const tabs = pageMap.findModifierTabs(middle(mod.logicalBox));
+            if (!tabs.some((tab: any) => tab.modifier.attrs.id === mod.attrs.id)) {
+              problems.push(`${mod.ctor} ${mod.attrs.id} not found at the middle of its box`);
+            }
+          });
+        });
+        assert.ok(checked > 10, `${checked} elements checked`);
+        assert.deepEqual(problems.slice(0, 10), [], `${problems.length} problems`);
+        assert.deepEqual(lib.getBoxFallbacks(), [], 'no box was measured from the SVG');
+      });
+    }));
   }
   /**
    * The feature demos end with the score they promise.
