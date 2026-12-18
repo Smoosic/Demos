@@ -340,3 +340,18 @@ test('grace note mode: the keys act on the selected grace notes', async ({ page 
   });
   expect(editorErrors(ed), 'page and console errors').toEqual([]);
 });
+
+/**
+ * Shift+Up on a chord selects one of its pitches, and the caret colors that notehead.  VexFlow 4 drew
+ * a notehead as a <path> and VexFlow 5 draws it as music-font <text>; the caret colors either.
+ */
+test('Shift+Up colors the selected pitch of a chord', async ({ page }) => {
+  const ed = await openEditor(page);
+  await pressKey(page, 'c');
+  await pressKey(page, 'ArrowLeft');
+  await pressKey(page, '3');
+  await pressKey(page, 'Shift+ArrowUp');
+  const glyphs = page.locator('svg g.vf-notehead :is(path, text)[fill="#933"]');
+  await expect(glyphs, 'one notehead is colored for the selected pitch').toHaveCount(1);
+  expect(editorErrors(ed), 'page and console errors').toEqual([]);
+});
