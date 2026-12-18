@@ -36,6 +36,7 @@ export class logicChecks {
     logicChecks.enharmonicKeyChecks(view);
     logicChecks.selectionChecks(view, manifest);
     logicChecks.vexExportChecks(view, manifest);
+    logicChecks.endingChecks(view);
     finishQUnit(QUnit);
     QUnit.start();
     return app;
@@ -476,6 +477,95 @@ export class logicChecks {
       assert.equal(error, '', 'the code runs');
       assert.ok(div.querySelectorAll('.vf-stavenote').length > 10, 'it draws notes');
       div.remove();
+    });
+  }
+  /**
+   * Endings (voltas) and multi-measure rests (Smoosic/Smoosic#91):
+   * - an ending that crosses system breaks is drawn in part on every line it crosses (before, an ending
+   *   was drawn only if it fitted on one line);
+   * - the VexFlow code exported for the score runs (VexFlow 5's Volta.draw takes no stave);
+   * - with multi-measure rests, each rest's measure box is inside its SVG group.
+   * The published Smoosic 2.0.5 doesn't have these fixes, so this runs against the local Smoosic only.
+   */
+  static endingChecks(view: SuiScoreViewOperations) {
+    const lib = smoosicLibrary as any;
+    const run = typeof lib.SmoSystemStaff?.prototype?.getVoltasCrossing === 'function' ? QUnit.test : QUnit.test.skip;
+    QUnit.module('endings and multi-measure rests');
+    /** the default score, 24 measures long */
+    const longScore = (): SmoScore => {
+      const score = SmoScore.getDefaultScore(SmoScore.defaults, null);
+      while (score.staves[0].measures.length < 24) {
+        score.addMeasure(score.staves[0].measures.length - 1);
+      }
+      return score;
+    };
+    run('an ending across system breaks is drawn on every line', async (assert) => {
+      const score = longScore();
+      const params = lib.SmoVolta.defaults;
+      params.startBar = 2;
+      params.endBar = 20;
+      params.number = 1;
+      lib.SmoOperation.addEnding(score, new lib.SmoVolta(params));
+      await view.changeScore(score);
+      await view.renderPromise();
+      const staff = view.score.staves[0];
+      const ending = (staff as any).getVoltasCrossing(2, 20)[0];
+      assert.ok(ending, 'the ending is in the score');
+      const lines = new Set(staff.measures.filter((mm) => mm.measureNumber.measureIndex >= 2 && mm.measureNumber.measureIndex <= 20)
+        .map((mm) => mm.svg.lineIndex));
+      assert.ok(lines.size > 1, `the ending crosses ${lines.size} lines`);
+      const drawnLines = new Set((ending.elements as Element[]).filter((el) => el.isConnected && el.querySelector('rect'))
+        .map((el) => [...el.classList].find((cc) => cc.startsWith('smo-line-'))));
+      const missing = [...lines].filter((line) => !drawnLines.has(`smo-line-${line}`));
+      assert.deepEqual(missing, [], 'every line it crosses has part of it');
+      // the exported VexFlow code draws the ending
+      const divId = 'vex-ending-check';
+      const div = document.createElement('div');
+      div.id = divId;
+      document.body.appendChild(div);
+      let error = '';
+      let code = '';
+      try {
+        code = lib.SmoToVex.convert(view.score, { div: divId, page: 0 });
+        new Function('VexFlow', `${code}\nmain();`)(lib.VexFlow);
+      } catch (e: any) {
+        // name the line of exported code that failed (new Function adds 2 lines before the code)
+        const at = /<anonymous>:(\d+):\d+/.exec(String(e?.stack ?? ''));
+        const line = at ? code.split('\n')[parseInt(at[1], 10) - 3] : undefined;
+        error = String(e?.message ?? e) + (line ? ` at: ${line.trim()}` : '');
+      }
+      div.remove();
+      assert.equal(error, '', 'the exported code runs');
+    });
+    run('a multi-measure rest has a box inside its SVG group', async (assert) => {
+      const score = longScore();
+      score.staves[0].partInfo.expandMultimeasureRests = false;
+      await view.changeScore(score);
+      await view.renderPromise();
+      const pageMap = (view as any).renderer.pageMap;
+      const staffSpace = 10;
+      let rests = 0;
+      const problems: string[] = [];
+      view.score.staves[0].measures.forEach((measure) => {
+        const group = document.getElementById(measure.id) as any;
+        if (!group || !((measure.svg as any).multimeasureLength > 0)) {
+          return;
+        }
+        rests += 1;
+        const box = measure.svg.logicalBox;
+        const page = pageMap.getRenderer(box);
+        const svgBox = group.getBBox();
+        const x = svgBox.x + page.box.x;
+        const y = svgBox.y + page.box.y;
+        if (box.x < x - staffSpace || box.y < y - staffSpace || box.x + box.width > x + svgBox.width + staffSpace
+          || box.y + box.height > y + svgBox.height + staffSpace) {
+          problems.push(`measure ${measure.measureNumber.measureIndex}: box ${Math.round(box.x)},${Math.round(box.y)} `
+            + `${Math.round(box.width)}x${Math.round(box.height)}, SVG ${Math.round(x)},${Math.round(y)} `
+            + `${Math.round(svgBox.width)}x${Math.round(svgBox.height)}`);
+        }
+      });
+      assert.ok(rests > 0, `${rests} multi-measure rests drawn`);
+      assert.deepEqual(problems, [], 'each box is inside its SVG group');
     });
   }
   /**
