@@ -21,13 +21,29 @@ const comparePages = async (page: Page, name: string, url: string, pages?: numbe
     const locator = page.locator(`#smoosic-svg-div-${pg}`);
     await expect(locator, `${name} has page ${pg}`).toHaveCount(1);
     await locator.scrollIntoViewIfNeeded();
-    await expect(locator).toHaveScreenshot(`${name}-p${pg}.png`);
+    // soft, so every page of the score is compared and reported, not just the first that differs
+    await expect.soft(locator).toHaveScreenshot(`${name}-p${pg}.png`);
   }
 }
 for (const score of referenceScores().filter((ss) => ss.pages.length > 0)) {
   test(score.name, async ({ page }) => {
     await comparePages(page, score.name, `/test/reference.html?score=${score.name}`, score.pages);
   });
+}
+/**
+ * Two reference scores in each of the other music fonts: Precious Lord for lyrics and chord symbols, the
+ * Bach invention for ornaments, slurs and hairpins.  With VexFlow 5 each font is drawn from its own font
+ * file, so each gets its own pictures (Smoosic/Smoosic#91).  The published Smoosic draws with VexFlow 4,
+ * so these are compared against the local Smoosic only.
+ */
+for (const name of ['precious-lord', 'bach-invention']) {
+  for (const font of ['Gonville', 'Petaluma', 'Leland']) {
+    test(`${name} in ${font}`, async ({ page }) => {
+      test.skip(smoosicSource().source === 'published', 'the font pictures are drawn with VexFlow 5');
+      const score = referenceScores().find((ss) => ss.name === name)!;
+      await comparePages(page, `${name}-${font.toLowerCase()}`, `/test/reference.html?score=${name}&font=${font}`, score.pages);
+    });
+  }
 }
 for (const demo of ['syncDemo', 'asyncDemo', 'timeSignatureDemo', 'beamGroupsDemo']) {
   test(demo, async ({ page }) => {
