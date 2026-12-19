@@ -296,9 +296,18 @@ test('grace note mode: the keys act on the selected grace notes', async ({ page 
       const notes = app.view.score.staves[0].measures[0].voices[0].notes;
       return { grace: notes[0].graceNotes[1].attrs.id };
     });
-    // markings, grace notes among them, can be clicked once the full redraw has placed them
+    // markings, grace notes among them, can be clicked once the full redraw has placed them.  Click
+    // where the grace note is drawn: the middle of its box.  (Its SVG group's box is taller than the
+    // grace note now that VexFlow 5 draws music as font text, so its middle can miss; Smoosic/Smoosic#91.)
     await waitForDraw(page, true);
-    await page.locator(`[id="vf-${ids.grace}"]`).click();
+    const graceAt = await readScore(page, (app: any) => {
+      const box = app.view.score.staves[0].measures[0].voices[0].notes[0].graceNotes[1].logicalBox;
+      const client = app.view.renderer.pageMap.svgToClient(box);
+      return { x: client.x + client.width / 2, y: client.y + client.height / 2 };
+    });
+    expect(ids.grace).toBeTruthy();
+    await page.mouse.move(graceAt.x, graceAt.y);
+    await page.mouse.click(graceAt.x, graceAt.y);
     await waitForDraw(page);
     await expectOpen(page, title);
     expect((await readScore(page, graceState)).selected).toEqual([1]);
@@ -329,5 +338,20 @@ test('grace note mode: the keys act on the selected grace notes', async ({ page 
     const st = await readScore(page, graceState);
     expect(st.grace.length).toBe(2);
   });
+  expect(editorErrors(ed), 'page and console errors').toEqual([]);
+});
+
+/**
+ * Shift+Up on a chord selects one of its pitches, and the caret colors that notehead.  VexFlow 4 drew
+ * a notehead as a <path> and VexFlow 5 draws it as music-font <text>; the caret colors either.
+ */
+test('Shift+Up colors the selected pitch of a chord', async ({ page }) => {
+  const ed = await openEditor(page);
+  await pressKey(page, 'c');
+  await pressKey(page, 'ArrowLeft');
+  await pressKey(page, '3');
+  await pressKey(page, 'Shift+ArrowUp');
+  const glyphs = page.locator('svg g.vf-notehead :is(path, text)[fill="#933"]');
+  await expect(glyphs, 'one notehead is colored for the selected pitch').toHaveCount(1);
   expect(editorErrors(ed), 'page and console errors').toEqual([]);
 });

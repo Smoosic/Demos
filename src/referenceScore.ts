@@ -7,7 +7,10 @@ import { findReferenceScore, loadScoreFile } from './scoreFiles';
  */
 export class referenceScore {
   static async run() {
-    const name = new URLSearchParams(window.location.search).get('score');
+    const query = new URLSearchParams(window.location.search);
+    const name = query.get('score');
+    // &font=<music font> draws the score in another music font (Smoosic/Smoosic#91)
+    const font = query.get('font');
     if (!name) {
       throw new Error('reference.html needs ?score=<name>');
     }
@@ -18,7 +21,11 @@ export class referenceScore {
     Smo.SuiApplication.initSync();
     const score = await loadScoreFile(entry.file);
     // Sounds are not part of what is checked.
-    score.preferences.autoPlay = false;    if (score.layoutManager) {
+    score.preferences.autoPlay = false;
+    if (font) {
+      (score as any).engravingFont = font;
+    }
+    if (score.layoutManager) {
       score.layoutManager.globalLayout.zoomScale = 1;
     }
     return await Smo.SuiApplication.configure({

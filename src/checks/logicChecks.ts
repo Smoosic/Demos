@@ -8,6 +8,8 @@ import { scoreShape, pitchSequence, measureTicks, timeSignatureText } from './sh
 import { timeSignatureDemo } from '../timeSignatureDemo';
 import { beamGroupsDemo } from '../beamGroupsDemo';
 import { ornamentFingeringDemo } from '../ornamentFingeringDemo';
+import { graceNoteDemo } from '../graceNoteDemo';
+import { guitarTabDemo } from '../guitarTabDemo';
 
 /**
  * Logic checks of the packaged Smoosic library (logic.html).  Everything here goes through the names
@@ -32,6 +34,9 @@ export class logicChecks {
     logicChecks.featureDemoChecks(view);
     logicChecks.midiVoiceChecks();
     logicChecks.enharmonicKeyChecks(view);
+    logicChecks.selectionChecks(view, manifest);
+    logicChecks.vexExportChecks(view, manifest);
+    logicChecks.endingChecks(view);
     finishQUnit(QUnit);
     QUnit.start();
     return app;
@@ -301,6 +306,266 @@ export class logicChecks {
       assert.ok(/<fifths>-5<\/fifths>/.test(exported), 'the Db part exports with 5 flats');
       const again = load(exported);
       assert.equal(again.staves[0].measures[0].keySignature.toLowerCase(), 'db', 'and imports again in Db');
+    });
+  }
+  /**
+   * Selection in each music font (Smoosic/Smoosic#91 and #58).  VexFlow 5 draws music as font text, so
+   * Smoosic takes element boxes from VexFlow's geometry rather than the SVG.  For each font, in scores
+   * with slurs, hairpins, ornaments, lyrics, chord symbols, grace notes and tab:
+   * - every note, grace note, lyric, chord symbol and staff modifier has a box, and what is found at the
+   *   middle of its box is that element;
+   * - a note's box holds its noteheads, and for a note with no text or grace notes, its left and right
+   *   edges are within a staff space of the SVG's (text widths measure correctly, only heights don't);
+   * - no box had to be measured from the SVG.
+   * The published Smoosic 2.0.5 measures the SVG, so this runs against the local Smoosic only.
+   */
+  static selectionChecks(view: SuiScoreViewOperations, manifest: ScoreManifest) {
+    const lib = smoosicLibrary as any;
+    const run = typeof lib.getBoxFallbacks === 'function' ? QUnit.test : QUnit.test.skip;
+    QUnit.module('selection in each music font');
+    const fromManifest = (name: string) => async () => {
+      const entry = manifest.scores.find((ss) => ss.name === name);
+      if (!entry) {
+        throw new Error(`no reference score ${name}`);
+      }
+      return loadScoreFile(entry.file);
+    };
+    const scores: { name: string, load: () => Promise<SmoScore> }[] = [
+      { name: 'bach-invention', load: fromManifest('bach-invention') },
+      { name: 'precious-lord', load: fromManifest('precious-lord') },
+      { name: 'grace notes', load: async () => graceNoteDemo.createScore() },
+      { name: 'guitar tab', load: async () => guitarTabDemo.createScore() }
+    ];
+    const staffSpace = 10;
+    const middle = (box: any) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2, width: 1, height: 1 });
+    const usable = (box: any) => box && [box.x, box.y, box.width, box.height].every((v: number) => Number.isFinite(v))
+      && box.width > 0 && box.height > 0;
+    ['Bravura', 'Gonville', 'Petaluma', 'Leland'].forEach((font) => scores.forEach((entry) => {
+      run(`${entry.name} in ${font}`, async (assert) => {
+        await view.changeScore(await entry.load());
+        await view.setEngravingFontFamily(font as any);
+        await view.renderPromise();
+        const pageMap = (view as any).renderer.pageMap;
+        const problems: string[] = [];
+        let checked = 0;
+        view.score.staves.forEach((staff) => {
+          staff.measures.forEach((measure) => {
+            // the measure's box is inside its SVG group, which with music drawn as font text is taller
+            // than the ink (the playback cursor and measure selection use this box)
+            const measureBox = measure.svg.logicalBox;
+            const group = document.getElementById(measure.id) as any;
+            const measurePage = usable(measureBox) ? pageMap.getRenderer(measureBox) : null;
+            if (group && measurePage) {
+              const svgBox = group.getBBox();
+              const x = svgBox.x + measurePage.box.x;
+              const y = svgBox.y + measurePage.box.y;
+              if (measureBox.x < x - staffSpace || measureBox.y < y - staffSpace
+                || measureBox.x + measureBox.width > x + svgBox.width + staffSpace
+                || measureBox.y + measureBox.height > y + svgBox.height + staffSpace) {
+                problems.push(`staff ${staff.staffId} measure ${measure.measureNumber.measureIndex}: box `
+                  + `${Math.round(measureBox.y)}-${Math.round(measureBox.y + measureBox.height)} is outside the SVG's `
+                  + `${Math.round(y)}-${Math.round(y + svgBox.height)}`);
+              }
+            } else if (group) {
+              problems.push(`staff ${staff.staffId} measure ${measure.measureNumber.measureIndex}: no box`);
+            }
+            measure.voices.forEach((voice, voiceIx) => {
+              voice.notes.forEach((note: any, tick: number) => {
+                const where = `staff ${staff.staffId} measure ${measure.measureNumber.measureIndex} voice ${voiceIx} tick ${tick}`;
+                const box = note.logicalBox;
+                if (!usable(box)) {
+                  problems.push(`${where}: no box`);
+                  return;
+                }
+                checked += 1;
+                const found = pageMap.findArtifact(middle(box)).selections.some((sel: any) =>
+                  sel.selector.staff === staff.staffId && sel.selector.measure === measure.measureNumber.measureIndex
+                  && sel.selector.voice === voiceIx && sel.selector.tick === tick);
+                if (!found) {
+                  problems.push(`${where}: the middle of its box finds something else`);
+                }
+                // the noteheads are in the box
+                const vexNote = note.vexNote;
+                const page = pageMap.getRenderer(box);
+                if (vexNote && page && typeof vexNote.getYs === 'function' && !note.isRest()) {
+                  const outside = vexNote.getYs().filter((yy: number) => yy + page.box.y < box.y - 1 || yy + page.box.y > box.y + box.height + 1);
+                  if (outside.length) {
+                    problems.push(`${where}: noteheads outside its box`);
+                  }
+                }
+                // with nothing beside it, the box is as wide as the SVG says
+                const svgEl = note.renderId ? document.getElementById(note.renderId) as any : null;
+                if (svgEl && page && note.textModifiers.length === 0 && note.graceNotes.length === 0) {
+                  const svgBox = svgEl.getBBox();
+                  const left = svgBox.x + page.box.x;
+                  const right = left + svgBox.width;
+                  if (Math.abs(left - box.x) > staffSpace || Math.abs(right - (box.x + box.width)) > staffSpace) {
+                    problems.push(`${where}: box ${Math.round(box.x)}-${Math.round(box.x + box.width)}, SVG ${Math.round(left)}-${Math.round(right)}`);
+                  }
+                }
+                // grace notes, lyrics and chord symbols are found at the middle of their boxes
+                [...note.graceNotes, ...note.textModifiers].forEach((mod: any) => {
+                  if (!usable(mod.logicalBox)) {
+                    if (mod.ctor === 'SmoGraceNote' || (mod.getText && mod.getText().length)) {
+                      problems.push(`${where}: ${mod.ctor} has no box`);
+                    }
+                    return;
+                  }
+                  checked += 1;
+                  const tabs = pageMap.findModifierTabs(middle(mod.logicalBox));
+                  if (!tabs.some((tab: any) => tab.modifier.attrs.id === mod.attrs.id)) {
+                    problems.push(`${where}: ${mod.ctor} not found at the middle of its box`);
+                  }
+                });
+              });
+            });
+          });
+          // slurs, ties, hairpins and other staff modifiers
+          staff.modifiers.forEach((mod: any) => {
+            if (!usable(mod.logicalBox)) {
+              // a marking that was drawn needs a box to be selected (VexFlow 5 gives a tie an empty one)
+              if (mod.element) {
+                problems.push(`${mod.ctor} ${mod.attrs.id} was drawn but has no box`);
+              }
+              return;
+            }
+            checked += 1;
+            const tabs = pageMap.findModifierTabs(middle(mod.logicalBox));
+            if (!tabs.some((tab: any) => tab.modifier.attrs.id === mod.attrs.id)) {
+              problems.push(`${mod.ctor} ${mod.attrs.id} not found at the middle of its box`);
+            }
+          });
+        });
+        assert.ok(checked > 10, `${checked} elements checked`);
+        assert.deepEqual(problems.slice(0, 10), [], `${problems.length} problems`);
+        assert.deepEqual(lib.getBoxFallbacks(), [], 'no box was measured from the SVG');
+      });
+    }));
+  }
+  /**
+   * The VexFlow code Smoosic exports runs with the VexFlow Smoosic is built on (Smoosic/Smoosic#91):
+   * a score with tuplets, chord symbols, ornaments, lyrics and stems both ways is exported and the code
+   * runs without errors and draws notes.  The published Smoosic 2.0.5 exports VexFlow 4 code, so this
+   * runs against the local Smoosic only.
+   */
+  static vexExportChecks(view: SuiScoreViewOperations, manifest: ScoreManifest) {
+    const lib = smoosicLibrary as any;
+    const run = typeof lib.getBoxFallbacks === 'function' && lib.SmoToVex ? QUnit.test : QUnit.test.skip;
+    QUnit.module('VexFlow code export');
+    run('exported code for solovey runs with VexFlow 5', async (assert) => {
+      const entry = manifest.scores.find((ss) => ss.name === 'solovey');
+      assert.ok(entry, 'the solovey reference score');
+      await view.changeScore(await loadScoreFile(entry!.file));
+      await view.renderPromise();
+      const divId = 'vex-export-check';
+      let div = document.getElementById(divId);
+      if (!div) {
+        div = document.createElement('div');
+        div.id = divId;
+        document.body.appendChild(div);
+      }
+      div.innerHTML = '';
+      const code: string = lib.SmoToVex.convert(view.score, { div: divId, page: 0 });
+      assert.ok(/const VF = VexFlow;/.test(code), 'the code uses the VexFlow 5 global');
+      assert.notOk(/first_note|stem_direction|num_notes|setMusicFont|Vex\.Flow/.test(code), 'no VexFlow 4 names');
+      let error = '';
+      try {
+        new Function('VexFlow', `${code}\nmain();`)(lib.VexFlow);
+      } catch (e: any) {
+        error = String(e?.message ?? e);
+      }
+      assert.equal(error, '', 'the code runs');
+      assert.ok(div.querySelectorAll('.vf-stavenote').length > 10, 'it draws notes');
+      div.remove();
+    });
+  }
+  /**
+   * Endings (voltas) and multi-measure rests (Smoosic/Smoosic#91):
+   * - an ending that crosses system breaks is drawn in part on every line it crosses (before, an ending
+   *   was drawn only if it fitted on one line);
+   * - the VexFlow code exported for the score runs (VexFlow 5's Volta.draw takes no stave);
+   * - with multi-measure rests, each rest's measure box is inside its SVG group.
+   * The published Smoosic 2.0.5 doesn't have these fixes, so this runs against the local Smoosic only.
+   */
+  static endingChecks(view: SuiScoreViewOperations) {
+    const lib = smoosicLibrary as any;
+    const run = typeof lib.SmoSystemStaff?.prototype?.getVoltasCrossing === 'function' ? QUnit.test : QUnit.test.skip;
+    QUnit.module('endings and multi-measure rests');
+    /** the default score, 24 measures long */
+    const longScore = (): SmoScore => {
+      const score = SmoScore.getDefaultScore(SmoScore.defaults, null);
+      while (score.staves[0].measures.length < 24) {
+        score.addMeasure(score.staves[0].measures.length - 1);
+      }
+      return score;
+    };
+    run('an ending across system breaks is drawn on every line', async (assert) => {
+      const score = longScore();
+      const params = lib.SmoVolta.defaults;
+      params.startBar = 2;
+      params.endBar = 20;
+      params.number = 1;
+      lib.SmoOperation.addEnding(score, new lib.SmoVolta(params));
+      await view.changeScore(score);
+      await view.renderPromise();
+      const staff = view.score.staves[0];
+      const ending = (staff as any).getVoltasCrossing(2, 20)[0];
+      assert.ok(ending, 'the ending is in the score');
+      const lines = new Set(staff.measures.filter((mm) => mm.measureNumber.measureIndex >= 2 && mm.measureNumber.measureIndex <= 20)
+        .map((mm) => mm.svg.lineIndex));
+      assert.ok(lines.size > 1, `the ending crosses ${lines.size} lines`);
+      const drawnLines = new Set((ending.elements as Element[]).filter((el) => el.isConnected && el.querySelector('rect'))
+        .map((el) => [...el.classList].find((cc) => cc.startsWith('smo-line-'))));
+      const missing = [...lines].filter((line) => !drawnLines.has(`smo-line-${line}`));
+      assert.deepEqual(missing, [], 'every line it crosses has part of it');
+      // the exported VexFlow code draws the ending
+      const divId = 'vex-ending-check';
+      const div = document.createElement('div');
+      div.id = divId;
+      document.body.appendChild(div);
+      let error = '';
+      let code = '';
+      try {
+        code = lib.SmoToVex.convert(view.score, { div: divId, page: 0 });
+        new Function('VexFlow', `${code}\nmain();`)(lib.VexFlow);
+      } catch (e: any) {
+        // name the line of exported code that failed (new Function adds 2 lines before the code)
+        const at = /<anonymous>:(\d+):\d+/.exec(String(e?.stack ?? ''));
+        const line = at ? code.split('\n')[parseInt(at[1], 10) - 3] : undefined;
+        error = String(e?.message ?? e) + (line ? ` at: ${line.trim()}` : '');
+      }
+      div.remove();
+      assert.equal(error, '', 'the exported code runs');
+    });
+    run('a multi-measure rest has a box inside its SVG group', async (assert) => {
+      const score = longScore();
+      score.staves[0].partInfo.expandMultimeasureRests = false;
+      await view.changeScore(score);
+      await view.renderPromise();
+      const pageMap = (view as any).renderer.pageMap;
+      const staffSpace = 10;
+      let rests = 0;
+      const problems: string[] = [];
+      view.score.staves[0].measures.forEach((measure) => {
+        const group = document.getElementById(measure.id) as any;
+        if (!group || !((measure.svg as any).multimeasureLength > 0)) {
+          return;
+        }
+        rests += 1;
+        const box = measure.svg.logicalBox;
+        const page = pageMap.getRenderer(box);
+        const svgBox = group.getBBox();
+        const x = svgBox.x + page.box.x;
+        const y = svgBox.y + page.box.y;
+        if (box.x < x - staffSpace || box.y < y - staffSpace || box.x + box.width > x + svgBox.width + staffSpace
+          || box.y + box.height > y + svgBox.height + staffSpace) {
+          problems.push(`measure ${measure.measureNumber.measureIndex}: box ${Math.round(box.x)},${Math.round(box.y)} `
+            + `${Math.round(box.width)}x${Math.round(box.height)}, SVG ${Math.round(x)},${Math.round(y)} `
+            + `${Math.round(svgBox.width)}x${Math.round(svgBox.height)}`);
+        }
+      });
+      assert.ok(rests > 0, `${rests} multi-measure rests drawn`);
+      assert.deepEqual(problems, [], 'each box is inside its SVG group');
     });
   }
   /**

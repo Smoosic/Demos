@@ -8,7 +8,7 @@ import { SuiApplication, SmoScore, IsPitchLetter,
     cardNotesRestsHtmlEn, cardDurationNotesHtmlEn, cardDurationTupletsHtmlEn,
     cardSelectionsNotesHtmlEn, cardSelectionsModifiersHtmlEn, cardSelectionsNonSelectableHtmlEn, cardSelectionsSlashHtmlEn,
     cardBeamsAndStemsDirectionHtmlEn, cardBeamsAndStemsGroupingHtmlEn,
-    cardMeasuresAddDeleteHtmlEn, cardVoicesCreateDeleteHtmlEn, cardPartAddDeleteHtmlEn } from 'smoosic';
+    cardMeasuresAddDeleteHtmlEn, cardVoicesCreateDeleteHtmlEn, cardPartAddDeleteHtmlEn, SmoScoreArchive } from 'smoosic';
   import { test as QTest, module as QModule, start as QStart } from 'qunit';  
 /**
  * Expose the Smoosic symbols we need in the demo programs, and add them to our 
@@ -23,7 +23,7 @@ export const Smo = { SuiApplication, SmoScore, IsPitchLetter,
     cardNotesRestsHtmlEn, cardDurationNotesHtmlEn, cardDurationTupletsHtmlEn,
     cardSelectionsNotesHtmlEn, cardSelectionsModifiersHtmlEn, cardSelectionsNonSelectableHtmlEn, cardSelectionsSlashHtmlEn,
     cardBeamsAndStemsDirectionHtmlEn, cardBeamsAndStemsGroupingHtmlEn,
-    cardMeasuresAddDeleteHtmlEn, cardVoicesCreateDeleteHtmlEn, cardPartAddDeleteHtmlEn
+    cardMeasuresAddDeleteHtmlEn, cardVoicesCreateDeleteHtmlEn, cardPartAddDeleteHtmlEn, SmoScoreArchive
    }
 // The QUnit pages add their tests after Smoosic has started, and then start QUnit themselves.
 if (typeof QUnit !== 'undefined') {
