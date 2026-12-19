@@ -355,3 +355,53 @@ test('Shift+Up colors the selected pitch of a chord', async ({ page }) => {
   await expect(glyphs, 'one notehead is colored for the selected pitch').toHaveCount(1);
   expect(editorErrors(ed), 'page and console errors').toEqual([]);
 });
+
+/**
+ * A part set to "Show as Cues in Score" (a solo part above its accompaniment) is drawn with cue-size
+ * notes in the full score, and full size in its own part.  A one-staff score counts as a part, so the
+ * check uses two staves.
+ */
+test('a part shown as cues in the score is drawn small', async ({ page }) => {
+  test.skip(published(), 'the cues toggle and drawing are newer than the published Smoosic');
+  const ed = await openEditor(page);
+  await page.evaluate(async () => {
+    const view = (window as any).smoApp.view;
+    await view.addStaffSimple({ clef: 'bass' });
+    await view.renderer.updatePromise();
+  });
+  await waitForDraw(page, true);
+  await pressKey(page, 'c');
+  /** the font size of the first notehead in each staff */
+  const headSizes = () => page.evaluate(() => {
+    const score = (window as any).smoApp.view.score;
+    return score.staves.map((staff: any) => {
+      const id = staff.measures[0].voices[0].notes[0].renderId;
+      const head = document.querySelector(`[id="${id}"] .vf-notehead text`);
+      return head ? parseFloat(head.getAttribute('font-size') ?? '0') : 0;
+    });
+  });
+  const before = await headSizes();
+  expect(before[0], 'the solo part starts at full size').toBe(before[1]);
+
+  // show the solo part on its own, as the ribbon's part list does
+  await page.evaluate(async () => {
+    const view = (window as any).smoApp.view;
+    view.exposePart(view.storeScore.staves[0]);
+    await view.renderer.updatePromise();
+  });
+  await waitForDraw(page, true);
+  await openMenu(page, 'partMenu', 'Part Properties');
+  const dlg = dialog(page, 'Part Properties');
+  await setControl(page, dlg, 'cueInScore', true);
+  await dlg.ok.click();
+  await expectClosed(page, 'Part Properties');
+  expect(await headSizes(), 'the part on its own is still full size')
+    .toEqual([before[0]]);
+
+  await openMenu(page, 'partMenu', 'View All');
+  await waitForDraw(page, true);
+  const after = await headSizes();
+  expect(after[0], 'the solo part is drawn as cues in the score').toBeLessThan(after[1]);
+  expect(after[1], 'the accompaniment keeps its size').toBe(before[1]);
+  expect(editorErrors(ed), 'page and console errors').toEqual([]);
+});
