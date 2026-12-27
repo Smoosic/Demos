@@ -342,6 +342,30 @@ test('grace note mode: the keys act on the selected grace notes', async ({ page 
 });
 
 /**
+ * A slash has no note head, so the caret took its width from nothing and was 0 wide: a selected
+ * slash showed no caret.  It is as wide as the slash.
+ */
+test('the caret covers a selected slash', async ({ page }) => {
+  test.skip(published(), 'the published Smoosic draws no caret on a slash');
+  const ed = await openEditor(page);
+  await page.evaluate(() => (window as any).smoApp.view.toggleSlash());
+  await waitForDraw(page);
+  const caret = page.locator('svg rect.note-entry-caret');
+  await expect(caret).toHaveCount(1);
+  const slash = await page.evaluate(() => {
+    const view = (window as any).smoApp.view;
+    const note = view.tracker.selections[0].note;
+    const box = note.vexNote.getBoundingBox();
+    return { type: note.noteType, x: box.getX(), width: box.getW() };
+  });
+  expect(slash.type).toBe('/');
+  expect(slash.width).toBeGreaterThan(5);
+  expect(parseFloat((await caret.getAttribute('width'))!)).toBeCloseTo(slash.width, 1);
+  expect(parseFloat((await caret.getAttribute('x'))!)).toBeCloseTo(slash.x, 1);
+  expect(editorErrors(ed), 'page and console errors').toEqual([]);
+});
+
+/**
  * Shift+Up on a chord selects one of its pitches, and the caret colors that notehead.  VexFlow 4 drew
  * a notehead as a <path> and VexFlow 5 draws it as music-font <text>; the caret colors either.
  */
