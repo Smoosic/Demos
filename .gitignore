@@ -4,3 +4,4 @@ node_modules/.bin/acorn.cmd
 /checks/report
 /test-results
 /build/smoosic-source.json
+/checks/musicxml-out
