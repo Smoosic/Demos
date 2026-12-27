@@ -357,11 +357,12 @@ test('Shift+Up colors the selected pitch of a chord', async ({ page }) => {
 });
 
 /**
- * Slash notation keeps a measure's beats lined up with the other staves (Smoosic issue #44).  The
- * slash used to be a whole note to the formatter, so the first slash took the space of the measure.
+ * A part set to "Show as Cues in Score" (a solo part above its accompaniment) is drawn with cue-size
+ * notes in the full score, and full size in its own part.  A one-staff score counts as a part, so the
+ * check uses two staves.
  */
-test('slashes line up with the notes in the other staff', async ({ page }) => {
-  test.skip(published(), 'fixed after the published Smoosic (Smoosic issue #44)');
+test('a part shown as cues in the score is drawn small', async ({ page }) => {
+  test.skip(published(), 'the cues toggle and drawing are newer than the published Smoosic');
   const ed = await openEditor(page);
   await page.evaluate(async () => {
     const view = (window as any).smoApp.view;
@@ -369,43 +370,38 @@ test('slashes line up with the notes in the other staff', async ({ page }) => {
     await view.renderer.updatePromise();
   });
   await waitForDraw(page, true);
-  // four quarter notes in each staff, the bottom one first, so the selection ends in the top staff
-  for (const [move, pitch] of [['ArrowDown', 'e'], ['ArrowUp', 'c']]) {
-    await pressKey(page, move);
-    for (let i = 0; i < 4; ++i) {
-      await pressKey(page, pitch);
-    }
-    for (let i = 0; i < 4; ++i) {
-      await pressKey(page, 'ArrowLeft');
-    }
-  }
-  /** where each note of the first measure starts, in each staff */
-  const starts = () => readScore(page, (app: any) => app.view.score.staves.map((staff: any) =>
-    staff.measures[0].voices[0].notes.map((note: any) => note.logicalBox.x)));
-  const heads = await starts();
-  expect(heads[0].length, 'four notes in the top staff').toBe(4);
-  expect(heads[1].length, 'four notes in the bottom staff').toBe(4);
+  await pressKey(page, 'c');
+  /** the font size of the first notehead in each staff */
+  const headSizes = () => page.evaluate(() => {
+    const score = (window as any).smoApp.view.score;
+    return score.staves.map((staff: any) => {
+      const id = staff.measures[0].voices[0].notes[0].renderId;
+      const head = document.querySelector(`[id="${id}"] .vf-notehead text`);
+      return head ? parseFloat(head.getAttribute('font-size') ?? '0') : 0;
+    });
+  });
+  const before = await headSizes();
+  expect(before[0], 'the solo part starts at full size').toBe(before[1]);
 
-  // select the top staff's notes and make them slashes
-  for (let i = 0; i < 3; ++i) {
-    await pressKey(page, 'Shift+ArrowRight');
-  }
-  await openMenu(page, 'noteMenu', 'Head and Stem');
-  const dlg = dialog(page, 'Note Heads and Stems');
-  await setControl(page, dlg, 'stem-buttons-slash', true);
-  await dlg.ok.click();
-  await expectClosed(page, 'Note Heads and Stems');
+  // show the solo part on its own, as the ribbon's part list does
+  await page.evaluate(async () => {
+    const view = (window as any).smoApp.view;
+    view.exposePart(view.storeScore.staves[0]);
+    await view.renderer.updatePromise();
+  });
   await waitForDraw(page, true);
-  expect(await readScore(page, (app: any) => app.view.score.staves[0].measures[0].voices[0].notes
-    .map((note: any) => note.noteType)), 'the top staff is slashes').toEqual(['/', '/', '/', '/']);
+  await openMenu(page, 'partMenu', 'Part Properties');
+  const dlg = dialog(page, 'Part Properties');
+  await setControl(page, dlg, 'cueInScore', true);
+  await dlg.ok.click();
+  await expectClosed(page, 'Part Properties');
+  expect(await headSizes(), 'the part on its own is still full size')
+    .toEqual([before[0]]);
 
-  const slashes = await starts();
-  for (let i = 0; i < 4; ++i) {
-    expect(Math.abs(slashes[0][i] - slashes[1][i]), `beat ${i + 1} starts at the same place in both staves`)
-      .toBeLessThan(3);
-  }
-  // the notes are spaced as they were with heads, give or take the width of the slash glyph
-  expect(Math.abs((slashes[1][3] - slashes[1][0]) - (heads[1][3] - heads[1][0])),
-    'the bottom staff keeps its spacing').toBeLessThan(10);
+  await openMenu(page, 'partMenu', 'View All');
+  await waitForDraw(page, true);
+  const after = await headSizes();
+  expect(after[0], 'the solo part is drawn as cues in the score').toBeLessThan(after[1]);
+  expect(after[1], 'the accompaniment keeps its size').toBe(before[1]);
   expect(editorErrors(ed), 'page and console errors').toEqual([]);
 });

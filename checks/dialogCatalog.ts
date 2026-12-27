@@ -677,6 +677,15 @@ export const dialogChecks: DialogCheck[] = [
     applies: 'live'
   },
   {
+    name: 'Parts: part info (cues in score)',
+    title: 'Part Properties',
+    open: [{ menu: 'partMenu', entry: 'Part Properties' }],
+    controls: ['cueInScore'],
+    edit: { control: 'cueInScore', value: true, expected: true, read: (app) => app.view.score.staves[0].partInfo.cueInScore },
+    applies: 'live',
+    localOnly: 'the Vue part dialog lost this toggle, and it was put back after the published Smoosic'
+  },
+  {
     name: 'Parts: instrument',
     title: 'Instrument Properties',
     open: [{ menu: 'partMenu', entry: 'Instrument Properties' }],
