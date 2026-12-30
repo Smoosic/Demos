@@ -45,8 +45,18 @@ const webpackConfig = {
         }
       }
        ]
+    }, {
+      // Smoosic's build/smoosic.js comes with a source map, smoosic.js.map.  Read it, so that
+      // demo.js.map leads to Smoosic's TypeScript and not to smoosic.js.
+      test: /smoosic\.js$/,
+      enforce: 'pre',
+      use: ['source-map-loader']
     }]
-  }
+  },
+  // Smoosic 2.0.5 and earlier have no smoosic.js.map: each module's map is inside smoosic.js.
+  // source-map-loader finds one of those, cannot use it as the map of the whole file, says so,
+  // and leaves smoosic.js as it is.
+  ignoreWarnings: [/Failed to parse source map/]
 };
 if (command === 'types') {
   console.log('using types file');
