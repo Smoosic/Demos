@@ -88,13 +88,16 @@ test('MusicXML scores survive export and import', async ({ page }) => {
               `bars ${measure.getStartBarline().barline}-${measure.getEndBarline().barline}`,
               `tempo ${measure.tempo.display ? measure.tempo.bpm + '/' + measure.tempo.beatDuration : '-'}`];
             const voices = measure.voices.map((voice: any) => voice.notes.map((note: any) => {
-              const pitches = note.isRest() ? 'r' : note.pitches.map((p: any) => `${p.letter}${p.accidental}${p.octave}`).join('.');
+              // a slash shows no pitch, so the export puts it on the middle line
+              const pitches = note.isRest() ? 'r' : note.isSlash() ? '/' :
+                note.pitches.map((p: any) => `${p.letter}${p.accidental}${p.octave}`).join('.');
+              const head = note.noteHead && note.noteHead !== 'n' ? `<${note.noteHead}>` : '';
               const grace = note.graceNotes.length ? `g${note.graceNotes.length}` : '';
               const lyrics = note.getTrueLyrics().map((ly: any) => ly.getText()).join('|');
               const arts = note.articulations.map((a: any) => a.articulation).join(',');
               const orns = note.getOrnaments().map((o: any) => o.ornament).join(',');
               const tuplet = note.isTuplet ? 't' : '';
-              return `${pitches}:${note.tickCount}${note.noteType === '/' ? '/' : ''}${tuplet}${grace}` +
+              return `${pitches}${head}:${note.tickCount}${tuplet}${grace}` +
                 `${lyrics ? '"' + lyrics + '"' : ''}${arts ? '[' + arts + ']' : ''}${orns ? '{' + orns + '}' : ''}`;
             }).join(' '));
             lines.push(head.join(' ') + ' | ' + voices.join(' || '));
@@ -255,4 +258,79 @@ test('a damaged compressed MusicXML file is reported', async ({ page }) => {
   await expect(page.locator('.attributeModal')).toContainText('not a compressed MusicXML file');
   await page.locator('.attributeModal button.ok-button').click();
   expect(await page.evaluate(() => (window as any).smoApp.view.storeScore.staves.length)).toBe(staves);
+});
+
+/**
+ * Note heads and slashes: a score made in Smoosic with X, triangle and diamond heads and a slash
+ * exports the MusicXML notehead of each, and reads back with heads that draw the same.  A file with
+ * a slash notation region (measure-style/slash) reads as slash notes.
+ */
+test('note heads and slashes survive export and import', async ({ page }) => {
+  test.skip(published(), 'the published Smoosic does not export note heads');
+  const ed = await openEditor(page);
+  const result = await page.evaluate(async () => {
+    const app = (window as any).smoApp;
+    const Smo = (window as any).Smo;
+    const score = Smo.SmoScore.getDefaultScore(Smo.SmoScore.defaults, null);
+    const measure = score.staves[0].measures[0];
+    const note = (ticks: number, pitches: string[], noteHead: string, noteType = 'n') => {
+      const params = Smo.SmoNote.defaults;
+      params.pitches = pitches.map((p) => ({ letter: p[0], accidental: 'n', octave: parseInt(p[1], 10) }));
+      params.ticks = { numerator: ticks, denominator: 1, remainder: 0 };
+      params.stemTicks = ticks;
+      params.noteHead = noteHead;
+      params.noteType = noteType;
+      return new Smo.SmoNote(params);
+    };
+    // a filled diamond half note, a hollow triangle quarter, an X chord and a slash
+    measure.voices[0].notes = [note(8192, ['c5'], 'D2'), note(4096, ['a4'], 'T1'),
+      note(2048, ['c4', 'e4'], 'X2'), note(2048, ['g5'], '', '/')];
+    await app.view.changeScore(score);
+    const doc = Smo.SmoToXml.convert(app.view.storeScore);
+    const xml = new XMLSerializer().serializeToString(doc);
+    const notes = [...doc.querySelectorAll('note')].map((n: Element) => ({
+      step: n.querySelector('pitch step')?.textContent + (n.querySelector('pitch octave')?.textContent ?? ''),
+      head: n.querySelector('notehead')?.textContent ?? '',
+      filled: n.querySelector('notehead')?.getAttribute('filled') ?? '',
+      stem: n.querySelector('stem')?.textContent ?? ''
+    }));
+    const again = Smo.XmlToSmo.read(new DOMParser().parseFromString(xml, 'text/xml'));
+    const read = again.staves[0].measures[0].voices[0].notes.map((n: any) => `${n.noteType}${n.noteHead}`);
+
+    // Slash notation from another program: the second measure is in slash notation
+    const pitch = (step: string) => `<pitch><step>${step}</step><octave>4</octave></pitch>`;
+    const quarters = (steps: string[], extra = '') => steps.map((s) =>
+      `<note>${pitch(s)}<duration>1</duration><voice>1</voice><type>quarter</type>${extra}</note>`).join('');
+    const slashXml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list>
+<part id="P1">
+<measure number="1"><attributes><divisions>1</divisions><key><fifths>0</fifths></key>
+<time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+${quarters(['C', 'D'])}${quarters(['E'], '<notehead>circle-x</notehead>')}${quarters(['F'], '<notehead>slash</notehead>')}</measure>
+<measure number="2"><attributes><measure-style><slash type="start" use-stems="no"/></measure-style></attributes>
+${quarters(['B', 'B', 'B', 'B'])}</measure>
+<measure number="3"><attributes><measure-style><slash type="stop"/></measure-style></attributes>
+${quarters(['G'], '<notehead filled="no">x</notehead>')}${quarters(['A'], '<notehead>do</notehead>')}${quarters(['B', 'C'])}</measure>
+</part></score-partwise>`;
+    const slashScore = Smo.XmlToSmo.read(new DOMParser().parseFromString(slashXml, 'text/xml'));
+    const slashRead = slashScore.staves[0].measures.map((m: any) =>
+      m.voices[0].notes.map((n: any) => `${n.noteType}${n.noteHead === 'n' ? '' : n.noteHead}`).join(' '));
+    await app.view.changeScore(slashScore);
+    return { notes, read, slashRead, xml };
+  });
+  await waitForDraw(page);
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.writeFileSync(path.join(outDir, 'noteheads.musicxml'), result.xml);
+  expect(result.notes).toEqual([
+    { step: 'C5', head: 'diamond', filled: 'yes', stem: '' },
+    { step: 'A4', head: 'triangle', filled: 'no', stem: '' },
+    { step: 'C4', head: 'x', filled: '', stem: '' },
+    { step: 'E4', head: 'x', filled: '', stem: '' },
+    // one slash, on the middle line, without a stem
+    { step: 'B4', head: 'slash', filled: '', stem: 'none' }
+  ]);
+  // the heads read back draw the same: a filled diamond, a hollow triangle, an X
+  expect(result.read).toEqual(['nD2', 'nT1', 'nX', '/n']);
+  expect(result.slashRead).toEqual(['n n nCX /', '/ / / /', 'nX1 nDO n n']);
+  expect(editorErrors(ed)).toEqual([]);
 });
