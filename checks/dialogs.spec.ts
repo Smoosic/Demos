@@ -205,8 +205,9 @@ test('every known issue names an entry of issues.md', () => {
 });
 
 /**
- * Grace note mode (Smoosic issue #73), in the full editor: selecting a grace note opens the modeless
- * grace note dialog, and the keys act on the selected grace notes.  The published Smoosic doesn't have it.
+ * Grace note mode (Smoosic issue #73), in the full editor: the keys act on the selected grace notes.
+ * Selecting a grace note doesn't open the modeless grace note dialog (Smoosic #100): selecting one of
+ * its pitches does, and so does Notes > Grace Notes.  The published Smoosic doesn't have grace note mode.
  */
 test('grace note mode: the keys act on the selected grace notes', async ({ page }) => {
   test.skip(published(), 'grace note mode is newer than the published Smoosic (Smoosic #73)');
@@ -225,15 +226,17 @@ test('grace note mode: the keys act on the selected grace notes', async ({ page 
       nextTicks: app.view.score.staves[0].measures[0].voices[0].notes[1].tickCount
     };
   };
-  await test.step('Shift+G adds grace notes, selects each one and opens the dialog', async () => {
+  await test.step('Shift+G adds grace notes and selects each one; Notes > Grace Notes opens the dialog', async () => {
     await pressKey(page, 'c');
     await pressKey(page, 'ArrowLeft');
     await pressKey(page, 'Shift+G');
-    await expectOpen(page, title);
+    await expectClosed(page, title);
     await pressKey(page, 'Shift+G');
     const st = await readScore(page, graceState);
     expect(st.grace.length).toBe(2);
     expect(st.selected).toEqual([1]);
+    await openMenu(page, 'noteMenu', 'Grace Notes');
+    await expectOpen(page, title);
     const dlg = dialog(page, title);
     await expect(dlg.close, 'Close button').toBeVisible();
     await expect(dlg.root.locator('[id$="-next-grace"]'), 'right arrow at the last grace note').toBeDisabled();
@@ -285,13 +288,14 @@ test('grace note mode: the keys act on the selected grace notes', async ({ page 
     st = await readScore(page, graceState);
     expect(st.grace.length).toBe(2);
   });
-  await test.step('Escape ends grace note mode and selects the note', async () => {
+  await test.step('Escape closes the dialog and keeps the grace note; Escape again selects the note', async () => {
     await pressKey(page, 'Escape');
     await expectClosed(page, title);
-    const st = await readScore(page, graceState);
-    expect(st.selected).toEqual([]);
+    expect((await readScore(page, graceState)).selected).toHaveLength(1);
+    await pressKey(page, 'Escape');
+    expect((await readScore(page, graceState)).selected).toEqual([]);
   });
-  await test.step('clicking a grace note opens grace note mode; clicking a note ends it', async () => {
+  await test.step('clicking a grace note selects it, Shift+Up on its chord opens the dialog, clicking a note ends grace note mode', async () => {
     const ids = await readScore(page, (app: any) => {
       const notes = app.view.score.staves[0].measures[0].voices[0].notes;
       return { grace: notes[0].graceNotes[1].attrs.id };
@@ -309,6 +313,12 @@ test('grace note mode: the keys act on the selected grace notes', async ({ page 
     await page.mouse.move(graceAt.x, graceAt.y);
     await page.mouse.click(graceAt.x, graceAt.y);
     await waitForDraw(page);
+    await expectClosed(page, title);
+    let st = await readScore(page, graceState);
+    expect(st.selected).toEqual([1]);
+    // the grace note is the chord e-g: Shift+Up selects one of its pitches, which opens the dialog
+    expect(st.grace[1].pitches).toBe('eg');
+    await pressKey(page, 'Shift+ArrowUp');
     await expectOpen(page, title);
     expect((await readScore(page, graceState)).selected).toEqual([1]);
     // click the third note where it is on the screen
@@ -325,11 +335,9 @@ test('grace note mode: the keys act on the selected grace notes', async ({ page 
     await pressKey(page, 'ArrowLeft');
     await pressKey(page, 'ArrowLeft');
   });
-  await test.step('Alt+arrow selects a grace note and opens the dialog again', async () => {
+  await test.step('Alt+arrow selects a grace note without opening the dialog', async () => {
     await pressKey(page, 'Alt+ArrowRight');
-    await expectOpen(page, title);
     expect((await readScore(page, graceState)).selected).toEqual([0]);
-    await dialog(page, title).close.click();
     await expectClosed(page, title);
   });
   await test.step('undo steps back through the changes', async () => {
