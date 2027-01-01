@@ -114,6 +114,8 @@ The dialogs are listed in `checks/dialogCatalog.ts`.  To check another dialog, a
 Marks on an entry:
 * `knownIssue: 'DLG-nnn: …'`: a known problem in the dialog.  The check is expected to fail; when the problem is fixed, Playwright reports that it passed, and the mark can be removed.  The problems are listed in Smoosic's `specs/045-dialog-regression-tests/issues.md`.
 * `fixedInSource: 'DLG-nnn: …'`: a problem fixed in the Smoosic source after the published 2.0.5; expected to fail only against the published package.
-* `localOnly: '<reason>'`: the dialog changed after the published Smoosic, so it is checked only against the local one.
+* `localOnly: '<reason>'`: the dialog changed after the published Smoosic, so it is not checked against a published Smoosic without the change.
+* `publishedOnly: '<reason>'`: a check of the dialog before the change, run only against a published Smoosic without it; a `localOnly` check replaces it.
+* `since: 'x.y.z'`: with `localOnly` or `publishedOnly`, the first published Smoosic with the change.  Leave it out until a release has the change, then add it, so that release and later ones get the new check.  The demo pages (`checks/pages.spec.ts`) and visual demos (`checks/visual.spec.ts`) take `localOnly` and `since` the same way.
 
 The editor's Save and Open need `jszip.js` next to `smoosic.js`, as in the Smoosic application page; the server serves it from the same Smoosic at `/smoosic-release/`.

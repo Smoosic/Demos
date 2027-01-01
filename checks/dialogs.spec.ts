@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { announceSource, smoosicSource } from './helpers';
+import { announceSource, smoosicSource, publishedWithout } from './helpers';
 import {
   openEditor, editorErrors, EditorPage, pressKey, openMenu, openSubmenu, clickRibbon, clickLeft, openMarking,
   dialog, expectOpen, expectClosed, setControl, controlValue, readScore, DialogHandle, waitForDraw
@@ -77,8 +77,8 @@ const noErrors = (ed: EditorPage, when: string) => {
 
 for (const check of dialogChecks) {
   test(check.name, async ({ page }) => {
-    test.skip(!!check.localOnly && published(), check.localOnly);
-    test.skip(!!check.publishedOnly && !published(), check.publishedOnly);
+    test.skip(!!check.localOnly && publishedWithout(check.since), check.localOnly);
+    test.skip(!!check.publishedOnly && !publishedWithout(check.since), check.publishedOnly);
     test.fail(!!check.knownIssue, check.knownIssue);
     test.fail(!!check.fixedInSource && publishedUpTo205(), `fixed after Smoosic 2.0.5: ${check.fixedInSource}`);
     const ed = await openEditor(page, check.localCopies);
@@ -210,7 +210,7 @@ test('every known issue names an entry of issues.md', () => {
  * its pitches does, and so does Notes > Grace Notes.  The published Smoosic doesn't have grace note mode.
  */
 test('grace note mode: the keys act on the selected grace notes', async ({ page }) => {
-  test.skip(published(), 'grace note mode is newer than the published Smoosic (Smoosic #73)');
+  test.skip(publishedWithout('2.0.8'), 'grace note mode is newer than the published Smoosic (Smoosic #73)');
   const ed = await openEditor(page);
   const title = 'Grace Notes';
   const graceState = (app: any) => {
@@ -354,7 +354,7 @@ test('grace note mode: the keys act on the selected grace notes', async ({ page 
  * slash showed no caret.  It is as wide as the slash.
  */
 test('the caret covers a selected slash', async ({ page }) => {
-  test.skip(published(), 'the published Smoosic draws no caret on a slash');
+  test.skip(publishedWithout('2.0.8'), 'the published Smoosic draws no caret on a slash');
   const ed = await openEditor(page);
   await page.evaluate(() => (window as any).smoApp.view.toggleSlash());
   await waitForDraw(page);
@@ -394,7 +394,7 @@ test('Shift+Up colors the selected pitch of a chord', async ({ page }) => {
  * check uses two staves.
  */
 test('a part shown as cues in the score is drawn small', async ({ page }) => {
-  test.skip(published(), 'the cues toggle and drawing are newer than the published Smoosic');
+  test.skip(publishedWithout('2.0.8'), 'the cues toggle and drawing are newer than the published Smoosic');
   const ed = await openEditor(page);
   await page.evaluate(async () => {
     const view = (window as any).smoApp.view;

@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { openPage, announceSource, isSoundRequest, describeFailures, sampleLoadingBug, smoosicSource } from './helpers';
+import { openPage, announceSource, isSoundRequest, describeFailures, sampleLoadingBug, publishedWithout } from './helpers';
 /**
  * Every demo page loads, runs its steps to the end and draws its score, with no errors and without
  * needing anything from the network except sound samples.
  */
-const pages: { file: string, draws: boolean, qunit?: boolean, application?: boolean, localOnly?: string }[] = [
+const pages: { file: string, draws: boolean, qunit?: boolean, application?: boolean, localOnly?: string, since?: string }[] = [
   { file: 'demo.html', draws: true, application: true },
   { file: 'syncDemo.html', draws: true },
   { file: 'asyncDemo.html', draws: true },
@@ -14,14 +14,14 @@ const pages: { file: string, draws: boolean, qunit?: boolean, application?: bool
   { file: 'loadXml.html', draws: true },
   { file: 'timeSignatureDemo.html', draws: true },
   { file: 'beamGroupsDemo.html', draws: true },
-  { file: 'guitarTabDemo.html', draws: true, localOnly: 'the guitar tab features are newer than the published Smoosic (issue #64)' },
-  { file: 'graceNoteDemo.html', draws: true, localOnly: 'editable grace notes are newer than the published Smoosic (issue #73)' },
-  { file: 'ornamentFingeringDemo.html', draws: true, localOnly: 'ornament accidentals and fingering are newer than the published Smoosic (issues #79, #15)' }
+  { file: 'guitarTabDemo.html', draws: true, localOnly: 'the guitar tab features are newer than the published Smoosic (issue #64)', since: '2.0.8' },
+  { file: 'graceNoteDemo.html', draws: true, localOnly: 'editable grace notes are newer than the published Smoosic (issue #73)', since: '2.0.8' },
+  { file: 'ornamentFingeringDemo.html', draws: true, localOnly: 'ornament accidentals and fingering are newer than the published Smoosic (issues #79, #15)', since: '2.0.8' }
 ];
 announceSource();
 for (const pp of pages) {
   test(pp.file, async ({ page }) => {
-    test.skip(!!pp.localOnly && smoosicSource().source === 'published', pp.localOnly);
+    test.skip(!!pp.localOnly && publishedWithout(pp.since), pp.localOnly);
     test.fail(!!pp.application && sampleLoadingBug(), 'Smoosic 2.0.5: sound font loading failure is uncaught in application mode');
     const result = await openPage(page, `/test/${pp.file}`);
     expect(result.status, result.error ?? '').toBe('done');
