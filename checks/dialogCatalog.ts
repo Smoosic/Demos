@@ -56,10 +56,15 @@ export interface DialogCheck {
   remove?: { present: AppReader },
   /** a check of its own after the dialog is open, instead of the OK and Cancel steps (print, save) */
   special?: (page: Page) => Promise<void>,
-  /** skip against the published Smoosic, for this reason (the dialog changed after the release) */
+  /** skip against a published Smoosic without the change (see `since`), for this reason */
   localOnly?: string,
-  /** skip against the local Smoosic, for this reason (the dialog changed after the release; a localOnly check replaces it) */
+  /** check only a published Smoosic without the change (see `since`), for this reason; a localOnly check replaces it */
   publishedOnly?: string,
+  /**
+   * for localOnly and publishedOnly: the first published Smoosic with the change.  Leave it out while no
+   * published Smoosic has the change, and add it when one does.
+   */
+  since?: string,
   /** 'DLG-nnn: text': a known problem listed in specs/045-dialog-regression-tests/issues.md */
   knownIssue?: string,
   /**
@@ -129,7 +134,8 @@ export const dialogChecks: DialogCheck[] = [
     },
     applies: 'live',
     remove: { present: (app) => app.view.score.staves[0].renderableModifiers.some((m: any) => m.ctor === 'SmoTie') },
-    localOnly: 'the tie dialog was rewritten after Smoosic 2.0.5 (feature 044)'
+    localOnly: 'the tie dialog was rewritten after Smoosic 2.0.5 (feature 044)',
+    since: '2.0.8'
   },
   {
     name: 'Lines: tab tie',
@@ -143,7 +149,8 @@ export const dialogChecks: DialogCheck[] = [
     },
     applies: 'live',
     remove: { present: (app) => app.view.score.staves[0].renderableModifiers.some((m: any) => m.ctor === 'SmoTabTie') },
-    localOnly: guitarTabOnly
+    localOnly: guitarTabOnly,
+    since: '2.0.8'
   },
   {
     name: 'Lines: vibrato',
@@ -156,7 +163,8 @@ export const dialogChecks: DialogCheck[] = [
     },
     applies: 'live',
     remove: { present: (app) => app.view.score.staves[0].renderableModifiers.some((m: any) => m.ctor === 'SmoVibrato') },
-    localOnly: guitarTabOnly
+    localOnly: guitarTabOnly,
+    since: '2.0.8'
   },
   {
     name: 'Lines: hairpin',
@@ -465,7 +473,8 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => app.view.score.staves[0].measures[0].voices[0].notes[0].ornaments[0]?.accidentalAbove ?? ''
     },
     applies: 'live',
-    localOnly: 'ornament accidentals are newer than the published Smoosic (issue #79)'
+    localOnly: 'ornament accidentals are newer than the published Smoosic (issue #79)',
+    since: '2.0.8'
   },
   {
     name: 'Notes: fingering',
@@ -479,7 +488,8 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => app.view.score.staves[0].measures[0].voices[0].notes[0].fingering?.entries[0]?.finger ?? ''
     },
     applies: 'ok',
-    localOnly: 'finger and string numbers are newer than the published Smoosic (issue #15)'
+    localOnly: 'finger and string numbers are newer than the published Smoosic (issue #15)',
+    since: '2.0.8'
   },
   {
     name: 'Notes: microtones',
@@ -517,7 +527,8 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => app.view.score.staves[0].measures[0].voices[0].notes[0].getGraceNotes().length
     },
     applies: 'live',
-    publishedOnly: 'the grace note dialog became grace note mode after Smoosic 2.0.6 (Smoosic #73); see the next check'
+    publishedOnly: 'the grace note dialog became grace note mode after Smoosic 2.0.6 (Smoosic #73); see the next check',
+    since: '2.0.8'
   },
   {
     // grace note mode (Smoosic #73): the dialog leaves the keys with the score, and offers only Close.
@@ -534,7 +545,8 @@ export const dialogChecks: DialogCheck[] = [
     },
     applies: 'live',
     closeOnly: true,
-    localOnly: 'the grace note dialog became grace note mode after Smoosic 2.0.6 (Smoosic #73)'
+    localOnly: 'the grace note dialog became grace note mode after Smoosic 2.0.6 (Smoosic #73)',
+    since: '2.0.8'
   },
   {
     name: 'Notes: custom tuplet',
@@ -600,7 +612,8 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => app.view.score.layoutManager.getPageLayouts()[0].leftMargin
     },
     applies: 'live',
-    publishedOnly: 'the Page Layout fields have their own ids after Smoosic 2.0.5 (Smoosic PR #56); see the next check'
+    publishedOnly: 'the Page Layout fields have their own ids after Smoosic 2.0.5 (Smoosic PR #56); see the next check',
+    since: '2.0.8'
   },
   {
     name: 'Score: page layout (field ids)',
@@ -614,7 +627,8 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => app.view.score.layoutManager.getPageLayouts()[0].leftMargin
     },
     applies: 'live',
-    localOnly: 'the Page Layout fields have their own ids after Smoosic 2.0.5 (Smoosic PR #56, which fixed DLG-004)'
+    localOnly: 'the Page Layout fields have their own ids after Smoosic 2.0.5 (Smoosic PR #56, which fixed DLG-004)',
+    since: '2.0.8'
   },
   {
     name: 'Score: global layout',
@@ -652,7 +666,8 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => app.view.score.staves[0].tabStaves[0]?.hideMusicStave ?? false
     },
     applies: 'ok',
-    localOnly: guitarTabOnly
+    localOnly: guitarTabOnly,
+    since: '2.0.8'
   },
   {
     name: 'Score: transpose',
@@ -683,7 +698,8 @@ export const dialogChecks: DialogCheck[] = [
     controls: ['cueInScore'],
     edit: { control: 'cueInScore', value: true, expected: true, read: (app) => app.view.score.staves[0].partInfo.cueInScore },
     applies: 'live',
-    localOnly: 'the Vue part dialog lost this toggle, and it was put back after the published Smoosic'
+    localOnly: 'the Vue part dialog lost this toggle, and it was put back after the published Smoosic',
+    since: '2.0.8'
   },
   {
     name: 'Parts: instrument',
@@ -706,7 +722,8 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => (app.view.score.staves[0].measureInstrumentMap[0] as any).enharmonicKey ?? false
     },
     applies: 'ok',
-    localOnly: 'the enharmonic key setting is newer than the published Smoosic (issue #87)'
+    localOnly: 'the enharmonic key setting is newer than the published Smoosic (issue #87)',
+    since: '2.0.8'
   },
   {
     name: 'Parts: staff groups',
@@ -739,7 +756,8 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => app.view.score.staves[0].tabStaves[0]?.hideMusicStave ?? false
     },
     applies: 'live',
-    localOnly: guitarTabOnly
+    localOnly: guitarTabOnly,
+    since: '2.0.8'
   },
   {
     name: 'Notes: fret text',
@@ -752,7 +770,8 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => app.view.score.staves[0].measures[0].voices[0].notes[0].fretText?.texts[0]?.text ?? ''
     },
     applies: 'ok',
-    localOnly: guitarTabOnly
+    localOnly: guitarTabOnly,
+    since: '2.0.8'
   },
   {
     name: 'Notes: bend',
@@ -765,7 +784,8 @@ export const dialogChecks: DialogCheck[] = [
       read: (app) => app.view.score.staves[0].measures[0].voices[0].notes[0].bend?.phrase[0]?.text ?? ''
     },
     applies: 'ok',
-    localOnly: guitarTabOnly
+    localOnly: guitarTabOnly,
+    since: '2.0.8'
   },
   {
     name: 'Parts: new part',
@@ -829,6 +849,7 @@ export const dialogChecks: DialogCheck[] = [
       await message.locator('button.ok-button').click();
       await message.waitFor({ state: 'detached' });
     },
-    localOnly: 'before Smoosic 2.0.6 the library showed nothing when it could not be loaded (#48)'
+    localOnly: 'before Smoosic 2.0.6 the library showed nothing when it could not be loaded (#48)',
+    since: '2.0.8'
   }
 ];

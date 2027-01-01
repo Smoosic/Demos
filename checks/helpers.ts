@@ -27,6 +27,25 @@ export const smoosicSource = (): any => {
     return { source: 'unknown' };
   }
 }
+/** compare two versions like '2.0.8': negative, 0 or positive */
+const compareVersions = (a: string, b: string): number => {
+  const pa = a.split('.').map((s) => parseInt(s, 10) || 0);
+  const pb = b.split('.').map((s) => parseInt(s, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); ++i) {
+    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
+  }
+  return 0;
+}
+/**
+ * Is the Smoosic being checked without a feature that is in the local source?  A local Smoosic always has it.
+ * A published one has it from version `since` (the first release with it); with no `since`, no published
+ * Smoosic has it yet.
+ */
+export const publishedWithout = (since?: string): boolean => {
+  const ss = smoosicSource();
+  if (ss.source !== 'published') return false;
+  return !since || compareVersions(ss.version ?? '0', since) < 0;
+}
 export const sourceHeader = () => {
   const ss = smoosicSource();
   return `Smoosic source: ${ss.source} ${ss.version ?? ''} (${ss.path ?? ''}) built ${ss.builtAt ?? '?'}`;
